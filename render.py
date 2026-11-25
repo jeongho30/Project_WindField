@@ -16,12 +16,19 @@ PANEL_BG = (232, 239, 246)
 DIVIDER = (24, 27, 33)
 ARROW = (70, 130, 200)
 DUST = (78, 86, 102)
+OBSTACLE = (64, 70, 82)
+SMOKE = (196, 120, 84)
+PROBE = (215, 130, 60)
 TITLE = (30, 36, 46)
+COLOR_KEY = (255, 0, 255)  # 장애물 그림에서 '투명'으로 쓸 색
+SMOKE_MAX_ALPHA = 0.75
 HUD_TEXT = (220, 226, 234)
 HUD_DIM = (140, 150, 165)
 GRAPH_FRAME = (60, 66, 78)
 GRAPH_BASE = (110, 120, 136)
 GRAPH_LINE = (120, 190, 255)
+
+SOLVER_LABELS = {"miccg": "MICCG", "cg": "CG", "jacobi": "Jacobi"}
 
 ARROW_HEAD_PX = 5.0
 ARROW_HEAD_ANGLE = math.radians(28.0)
@@ -52,6 +59,7 @@ class Renderer:
         self.font = load_font(15)
         self.title_font = load_font(19, bold=True)
         self._title_cache: dict[str, pygame.Surface] = {}
+        self._obstacle_cache: tuple[int, pygame.Surface] | None = None
 
         # 먼지 점 하나 (3x3 px). 수백 개를 fblits로 한 번에 찍는다.
         self.dust_dot = pygame.Surface((3, 3))
@@ -65,23 +73,68 @@ class Renderer:
         self.arrow_px = world_to_px(self.arrow_points)
 
     # ------------------------------------------------------------ 전체
+    def draw_loading(self, text: str) -> None:
+        self.screen.fill(BACKGROUND)
+        image = self.title_font.render(text, True, HUD_TEXT)
+        self.screen.blit(image, image.get_rect(center=self.screen.get_rect().center))
+
     def draw(self, scenes, gust, gust_history, fps: float, show_arrows: bool,
-             message: str = "") -> None:
+             show_smoke: bool, message: str = "") -> None:
         self.screen.fill(BACKGROUND)
         for index, (scene, panel) in enumerate(zip(scenes, self.panels)):
-            self._draw_panel(panel, scene, show_arrows)
+            self._draw_panel(panel, scene, show_arrows, show_smoke)
             self.screen.blit(panel, (index * config.PANEL_SIZE, 0))
         pygame.draw.line(self.screen, DIVIDER,
                          (config.PANEL_SIZE, 0), (config.PANEL_SIZE, config.PANEL_SIZE), 3)
-        self._draw_hud(gust, gust_history, fps, message)
+        self._draw_hud(scenes, gust, gust_history, fps, message)
 
     # ------------------------------------------------------------ 화면 하나
-    def _draw_panel(self, panel: pygame.Surface, scene, show_arrows: bool) -> None:
-        panel.fill(PANEL_BG)
+    def _draw_panel(self, panel: pygame.Surface, scene, show_arrows: bool,
+                    show_smoke: bool) -> None:
+        if show_smoke:
+            self._draw_smoke(panel, scene.wind.smoke)
+        else:
+            panel.fill(PANEL_BG)
+        self._draw_obstacles(panel, scene.obstacles)
+        self._draw_probe(panel, scene.obstacles.probe)
         if show_arrows:
             self._draw_arrows(panel, scene.wind)
         self._draw_dust(panel, scene.dust)
         self._draw_title(panel, scene.title)
+
+    @staticmethod
+    def _grid_to_surface(rgb: np.ndarray) -> pygame.Surface:
+        """(nx, ny, 3) 격자 색 배열 -> pygame 이미지. 격자는 y가 위쪽 +, 화면은 아래쪽 +라서 뒤집는다."""
+        return pygame.surfarray.make_surface(np.ascontiguousarray(rgb[:, ::-1]))
+
+    def _draw_smoke(self, panel: pygame.Surface, smoke: np.ndarray) -> None:
+        alpha = (np.clip(smoke, 0.0, 1.0) * SMOKE_MAX_ALPHA)[..., None]
+        rgb = np.array(PANEL_BG) * (1.0 - alpha) + np.array(SMOKE) * alpha
+        image = self._grid_to_surface(rgb.astype(np.uint8))
+        size = config.PANEL_SIZE
+        panel.blit(pygame.transform.smoothscale(image, (size, size)), (0, 0))
+
+    def _draw_obstacles(self, panel: pygame.Surface, obstacles) -> None:
+        """고체 칸을 그린다. 모양이 바뀔 때만 그림을 새로 만든다."""
+        if self._obstacle_cache is None or self._obstacle_cache[0] != obstacles.version:
+            rgb = np.empty(obstacles.solid.shape + (3,), dtype=np.uint8)
+            rgb[:] = COLOR_KEY
+            rgb[obstacles.solid] = OBSTACLE
+            size = config.PANEL_SIZE
+            image = pygame.transform.scale(self._grid_to_surface(rgb), (size, size))
+            image.set_colorkey(COLOR_KEY)
+            self._obstacle_cache = (obstacles.version, image)
+        panel.blit(self._obstacle_cache[1], (0, 0))
+
+    def _draw_probe(self, panel: pygame.Surface, probe) -> None:
+        """바람 그늘을 재는 영역을 테두리로 표시한다."""
+        if probe is None:
+            return
+        scale = config.PX_PER_M
+        rect = pygame.Rect(round(probe.x0 * scale), round(config.PANEL_SIZE - probe.y1 * scale),
+                           round((probe.x1 - probe.x0) * scale),
+                           round((probe.y1 - probe.y0) * scale))
+        pygame.draw.rect(panel, PROBE, rect, 1)
 
     def _draw_title(self, panel: pygame.Surface, title: str) -> None:
         """제목 글자 뒤에 반투명 띠를 깔아 화살표·입자 위에서도 잘 읽히게 한다."""
@@ -116,7 +169,8 @@ class Renderer:
             [back[:, 0] * cos_a + back[:, 1] * sin_a, -back[:, 0] * sin_a + back[:, 1] * cos_a])
 
         # numpy 값을 하나씩 꺼내면 느리므로 파이썬 리스트로 바꾼 뒤 그린다.
-        visible = length >= 2.0
+        # 바람이 없는 곳(격자 바람의 고체 안)은 그리지 않는다.
+        visible = (length >= 2.0) & ~wind.is_blocked(self.arrow_points)
         for start, end, left, right in zip(starts[visible].tolist(), ends[visible].tolist(),
                                            wing_left[visible].tolist(),
                                            wing_right[visible].tolist()):
@@ -129,26 +183,38 @@ class Renderer:
         panel.fblits([(self.dust_dot, corner) for corner in corners])
 
     # ------------------------------------------------------------ HUD
-    def _draw_hud(self, gust, gust_history, fps: float, message: str) -> None:
+    def _draw_hud(self, scenes, gust, gust_history, fps: float, message: str) -> None:
         top = config.PANEL_SIZE
-        line1 = (f"바람 세기 {gust.base_speed:.1f} m/s    지금 {gust.speed:.1f} m/s"
-                 f"    FPS {fps:.0f}")
-        line2 = "↑↓ 바람 세기    V 화살표    R 초기화    F12 스크린샷    Esc 종료"
-        self.screen.blit(self.font.render(line1, True, HUD_TEXT), (14, top + 14))
-        self.screen.blit(self.font.render(line2, True, HUD_DIM), (14, top + 42))
-        if message:
-            text = self.font.render(message, True, GRAPH_LINE)
-            self.screen.blit(text, (520, top + 14))
+        obstacles = scenes[0].obstacles
+        line1 = (f"바람 {gust.base_speed:.1f} m/s (지금 {gust.speed:.1f})"
+                 f"    장면 {obstacles.preset_key}: {obstacles.preset_name}")
+        ratios = [scene.shadow_ratio() for scene in scenes]
+        if None not in ratios:
+            line1 += f"    벽 뒤 풍속  왼쪽 {ratios[0]:.0%} · 오른쪽 {ratios[1]:.0%}"
+
+        grid = scenes[1].wind
+        line2 = f"FPS {fps:.0f}"
+        if hasattr(grid, "div_after"):
+            solver = SOLVER_LABELS.get(grid.solver, grid.solver)
+            line2 = (f"격자: 발산 {grid.div_before:.2f} → {grid.div_after:.4f} /s"
+                     f"    {solver} {grid.iterations}회    {grid.step_ms:.1f} ms    " + line2)
+
+        line3 = message or ("↑↓ 바람 세기   0~3 장면   V 화살표   D 연기   R 초기화"
+                            "   F12 스크린샷   Esc 종료")
+        self.screen.blit(self.font.render(line1, True, HUD_TEXT), (14, top + 6))
+        self.screen.blit(self.font.render(line2, True, HUD_TEXT), (14, top + 30))
+        self.screen.blit(self.font.render(line3, True, GRAPH_LINE if message else HUD_DIM),
+                         (14, top + 54))
         self._draw_gust_graph(gust, gust_history)
 
     def _draw_gust_graph(self, gust, gust_history) -> None:
         """최근 돌풍 세기 변화를 작은 선 그래프로 그린다."""
-        rect = pygame.Rect(config.WINDOW_W - 380, config.PANEL_SIZE + 10, 366,
-                           config.HUD_H - 20)
+        rect = pygame.Rect(config.WINDOW_W - 300, config.PANEL_SIZE + 22, 286,
+                           config.HUD_H - 30)
         pygame.draw.rect(self.screen, GRAPH_FRAME, rect, 1)
         label = self.font.render(f"돌풍 (최근 {config.GUST_HISTORY_SECONDS:.0f}초)",
                                  True, HUD_DIM)
-        self.screen.blit(label, (rect.x - label.get_width() - 10, rect.y + 2))
+        self.screen.blit(label, (rect.x, config.PANEL_SIZE + 2))
 
         values = list(gust_history)
         top_value = max([1.0, gust.base_speed * 1.8, *values])

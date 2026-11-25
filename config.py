@@ -37,6 +37,19 @@ GUST_WAVES = ((0.30, 0.11), (0.18, 0.37), (0.08, 0.93))
 GUST_NOISE_STRENGTH = 0.15        # 무작위 변화의 크기 (기본 세기에 대한 비율, 표준편차)
 GUST_NOISE_TAU = 1.5              # 무작위 변화가 바뀌는 시간 척도 [s]
 
+# ---------------------------------------------------------------- 격자 바람
+PRESSURE_SOLVER = "miccg"         # 압력 계산 방법: "miccg", "cg", "jacobi" (kernels.py 참고)
+PRESSURE_TOLERANCE = 1e-3         # 투영 뒤 남아도 되는 발산 [1/s]
+PRESSURE_MAX_ITER = 400           # 압력 반복 계산 최대 횟수
+
+# 연기: 왼쪽 끝에서 가로 띠 모양으로 들어온다
+SMOKE_BAND_SPACING = 0.6          # 띠 간격 [m]
+SMOKE_BAND_WIDTH = 0.3            # 띠 두께 [m]
+SMOKE_DECAY_TIME = 8.0            # 연기가 옅어지는 시간 척도 [s]
+
+# 바람 그늘 측정
+PROBE_SAMPLES = 8                 # 측정 영역에서 가로·세로 몇 점씩 재는지
+
 # ---------------------------------------------------------------- 먼지 입자
 DUST_COUNT = 600
 DUST_RESPONSE_TIME = 0.05         # 바람 속도를 따라잡는 시간 [s]. 작을수록 바람을 그대로 따라간다

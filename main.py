@@ -8,23 +8,32 @@ import numpy as np
 import pygame
 
 import config
+import kernels
 from gust import Gust
+from obstacles import Obstacles
 from render import Renderer
 from scene import Scene
+from wind_grid import GridWind
 from wind_uniform import UniformWind
 
 RANDOM_SEED = 2026
 MESSAGE_SECONDS = 2.0
+DEFAULT_PRESET = "1"
+PRESET_KEYS = {pygame.K_0: "0", pygame.K_1: "1", pygame.K_2: "2", pygame.K_3: "3"}
 
 
-def create_world(base_speed: float):
-    """돌풍 신호와 좌우 화면을 새로 만든다. 두 화면은 같은 시드로 똑같이 시작한다."""
+def create_world(base_speed: float, preset_key: str = DEFAULT_PRESET):
+    """돌풍 신호, 공유 장애물, 좌우 화면을 새로 만든다.
+
+    두 화면은 같은 돌풍과 같은 장애물을 쓰고, 물체는 같은 시드로 똑같이 시작한다.
+    """
     gust = Gust(base_speed, np.random.default_rng(RANDOM_SEED))
-    left = Scene(UniformWind(gust), seed=RANDOM_SEED)
-    # 격자 바람은 2일차에 만든다. 그 전까지 오른쪽도 기본 바람으로 돌린다.
-    right = Scene(UniformWind(gust), seed=RANDOM_SEED, title="격자 바람 (준비 중)")
+    obstacles = Obstacles()
+    obstacles.load_preset(preset_key)
+    left = Scene(UniformWind(gust), obstacles, seed=RANDOM_SEED)
+    right = Scene(GridWind(gust, obstacles), obstacles, seed=RANDOM_SEED)
     history = collections.deque(maxlen=int(config.GUST_HISTORY_SECONDS / config.DT))
-    return gust, [left, right], history
+    return gust, obstacles, [left, right], history
 
 
 def save_screenshot(screen: pygame.Surface) -> str:
@@ -42,8 +51,13 @@ def main() -> None:
     clock = pygame.time.Clock()
     renderer = Renderer(screen)
 
-    gust, scenes, gust_history = create_world(config.WIND_BASE_SPEED)
+    renderer.draw_loading("계산 코드 준비 중... (처음 실행할 때만 몇 초 걸립니다)")
+    pygame.display.flip()
+    kernels.warmup()
+
+    gust, obstacles, scenes, gust_history = create_world(config.WIND_BASE_SPEED)
     show_arrows = True
+    show_smoke = False
     message, message_time_left = "", 0.0
     accumulator = 0.0
     running = True
@@ -64,9 +78,14 @@ def main() -> None:
                     gust.change_base_speed(-config.WIND_SPEED_STEP)
                 elif event.key == pygame.K_v:
                     show_arrows = not show_arrows
+                elif event.key == pygame.K_d:
+                    show_smoke = not show_smoke
+                elif event.key in PRESET_KEYS:
+                    obstacles.load_preset(PRESET_KEYS[event.key])
                 elif event.key == pygame.K_r:
-                    # 초기화해도 사용자가 정한 바람 세기는 유지한다.
-                    gust, scenes, gust_history = create_world(gust.base_speed)
+                    # 초기화해도 사용자가 정한 바람 세기와 장면은 유지한다.
+                    gust, obstacles, scenes, gust_history = create_world(
+                        gust.base_speed, obstacles.preset_key)
                     accumulator = 0.0
                 elif event.key == pygame.K_F12:
                     path = save_screenshot(screen)
@@ -85,7 +104,7 @@ def main() -> None:
 
         # ---------------------------------------------------- 그리기
         message_time_left = max(0.0, message_time_left - frame_seconds)
-        renderer.draw(scenes, gust, gust_history, clock.get_fps(), show_arrows,
+        renderer.draw(scenes, gust, gust_history, clock.get_fps(), show_arrows, show_smoke,
                       message if message_time_left > 0.0 else "")
         pygame.display.flip()
 

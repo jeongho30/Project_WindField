@@ -9,7 +9,3 @@ dist/
 
 # 실행 중 저장한 스크린샷
 screenshots/
-
-# 개인 작업 문서 (저장소에 올리지 않음)
-PLAN.md
-DEVLOG.md

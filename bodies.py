@@ -36,10 +36,14 @@ class DustParticles:
         # 속도를 먼저 갱신하고, 새 속도로 위치를 옮긴다 (semi-implicit Euler).
         self.pos += self.vel * dt
 
-        self._respawn_outside()
+        self._respawn_lost(wind)
 
-    def _respawn_outside(self) -> None:
-        """화면 밖으로 나간 입자를 왼쪽 끝(바람이 들어오는 쪽)에서 다시 출발시킨다.
+    def _respawn_lost(self, wind) -> None:
+        """화면 밖으로 나갔거나 바람이 없는 곳(고체 안)에 들어간 입자를
+        왼쪽 끝(바람이 들어오는 쪽)에서 다시 출발시킨다.
+
+        먼지는 바람을 보여주는 추적 입자라서, 바람이 갈 수 없는 곳에는 머물지 않는다.
+        기본 바람은 장애물을 모르므로 왼쪽 화면의 먼지는 벽을 그대로 통과한다.
 
         같은 스텝에 다시 들어온 입자들을 모두 x = 0에 두면, 균일한 바람에서는
         영원히 같은 x로 함께 움직여 세로줄 무늬가 생긴다. 그래서 격자 한 칸 폭
@@ -47,10 +51,11 @@ class DustParticles:
         """
         size = config.WORLD_SIZE
         outside = ((self.pos < 0.0) | (self.pos > size)).any(axis=1)
-        count = int(outside.sum())
+        lost = outside | wind.is_blocked(np.clip(self.pos, 0.0, size))
+        count = int(lost.sum())
         if count == 0:
             return
         cell = size / config.GRID_N
-        self.pos[outside, 0] = self._rng.uniform(0.0, cell, count)
-        self.pos[outside, 1] = self._rng.uniform(0.0, size, count)
-        self.vel[outside] = 0.0
+        self.pos[lost, 0] = self._rng.uniform(0.0, cell, count)
+        self.pos[lost, 1] = self._rng.uniform(0.0, size, count)
+        self.vel[lost] = 0.0

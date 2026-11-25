@@ -44,3 +44,12 @@ class Gust:
 
     def change_base_speed(self, delta: float) -> None:
         self.base_speed = min(config.WIND_SPEED_MAX, max(0.0, self.base_speed + delta))
+
+
+def smoke_profile(n: int) -> np.ndarray:
+    """왼쪽 끝(바람이 들어오는 쪽)에서 들어오는 연기의 높이별 농도 (길이 n, 0 또는 1).
+
+    두 화면이 같은 모양을 써야 연기 비교가 공정하다.
+    """
+    heights = (np.arange(n) + 0.5) * config.WORLD_SIZE / n
+    return ((heights % config.SMOKE_BAND_SPACING) < config.SMOKE_BAND_WIDTH).astype(float)
