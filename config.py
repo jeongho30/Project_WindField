@@ -54,6 +54,30 @@ PROBE_SAMPLES = 8                 # 측정 영역에서 가로·세로 몇 점�
 DUST_COUNT = 600
 DUST_RESPONSE_TIME = 0.05         # 바람 속도를 따라잡는 시간 [s]. 작을수록 바람을 그대로 따라간다
 
+# ---------------------------------------------------------------- 낙엽 (회전하는 얇은 판)
+LEAF_LENGTH = 0.16                # 판 길이 [m] (화면에 보이는 길이)
+LEAF_WIDTH = 0.08                 # 화면 안쪽 방향 폭 [m] (넓이 계산용)
+LEAF_MASS = 0.0015                # 질량 [kg]
+LEAF_DRAG_NORMAL = 1.2            # 판에 수직인 방향 항력 계수 (넓은 면으로 맞는 바람)
+LEAF_DRAG_TANGENT = 0.1           # 판을 따라 스치는 방향 항력 계수
+LEAF_SUBSTEPS = 10                # 한 물리 스텝을 몇 번으로 나눠 적분할지
+LEAF_MAX_RELATIVE_SPEED = 25.0    # 항력 계산에 쓰는 상대 속도 상한 [m/s] (폭주 방지)
+LEAF_MAX_ANGULAR_SPEED = 80.0     # 각속도 상한 [rad/s]
+LEAF_RESTITUTION = 0.2            # 반발계수 (0: 튀지 않음, 1: 완전 탄성)
+LEAF_FRICTION = 0.6               # 마찰계수
+LEAF_SPAWN_COUNT = 12             # 한 번에 뿌리는 낙엽 수
+LEAF_SPAWN_INTERVAL = 0.3         # Space를 누르고 있을 때 뿌리는 간격 [s]
+LEAF_SPAWN_X = (0.2, 2.0)         # 뿌리는 영역 [m]
+LEAF_SPAWN_Y = (3.8, 6.2)
+LEAF_MAX_COUNT = 160              # 화면 하나에 둘 수 있는 최대 낙엽 수
+
+# ---------------------------------------------------------------- 마우스로 다루는 장애물
+MOVER_SIZE = (0.3, 1.2)           # 끄는 장애물 가로, 세로 [m]
+MOVER_START = (4.5, 0.0)          # 처음 위치 (왼쪽 아래 모서리) [m]
+MOVER_FOLLOW_RATE = 25.0          # 마우스를 따라가는 빠르기 [1/s]
+MOVER_MAX_SPEED = 15.0            # 끄는 장애물 최대 속도 [m/s]
+BRUSH_RADIUS = 0.12               # 장애물 칠하기 붓 반지름 [m]
+
 # ---------------------------------------------------------------- 그리기
 ARROW_COUNT = 16                  # 화살표를 가로·세로로 몇 개씩 그릴지
 ARROW_PX_PER_MPS = 6.0            # 바람 1 m/s 당 화살표 길이 [px]

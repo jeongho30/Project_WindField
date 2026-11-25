@@ -220,6 +220,44 @@ def solve_pressure(diag, plus_i, plus_j, rhs, x, tolerance, max_iter, method):
     return x, max_iter
 
 
+@njit(cache=True)
+def connected_to_outflow(open_u, open_v):
+    """공기가 빠져나가는 경계(오른쪽 끝)와 열린 면으로 이어진 칸을 찾는다 (너비 우선 탐색).
+
+    장애물로 완전히 둘러싸여 출구가 없는 공기는 들어온 만큼 나갈 수 없어서
+    압력 방정식의 답이 없다. 이런 칸은 따로 골라내 '움직이지 않는 공기'로 다룬다.
+    """
+    nx = open_v.shape[0]
+    ny = open_u.shape[1]
+    reached = np.zeros((nx, ny), dtype=np.bool_)
+    stack_i = np.empty(nx * ny, dtype=np.int64)
+    stack_j = np.empty(nx * ny, dtype=np.int64)
+    top = 0
+    for j in range(ny):
+        if open_u[nx, j] > 0.0:
+            reached[nx - 1, j] = True
+            stack_i[top] = nx - 1
+            stack_j[top] = j
+            top += 1
+    while top > 0:
+        top -= 1
+        i = stack_i[top]
+        j = stack_j[top]
+        # 네 방향 이웃 중 열린 면으로 이어진 칸
+        for di, dj, face_open in ((-1, 0, open_u[i, j]),
+                                  (1, 0, open_u[i + 1, j]),
+                                  (0, -1, open_v[i, j]),
+                                  (0, 1, open_v[i, j + 1])):
+            ni = i + di
+            nj = j + dj
+            if face_open > 0.0 and 0 <= ni < nx and 0 <= nj < ny and not reached[ni, nj]:
+                reached[ni, nj] = True
+                stack_i[top] = ni
+                stack_j[top] = nj
+                top += 1
+    return reached
+
+
 def warmup() -> None:
     """모든 함수를 작은 배열로 한 번씩 불러 컴파일(또는 저장된 결과 불러오기)을 끝내 둔다."""
     n = 4
@@ -232,3 +270,4 @@ def warmup() -> None:
     plus = -np.ones((n, n))
     for method in (JACOBI, CG, MICCG):
         solve_pressure(diag, plus, plus, np.ones((n, n)), np.zeros((n, n)), 1e-6, 5, method)
+    connected_to_outflow(u, np.ones((n, n + 1)))

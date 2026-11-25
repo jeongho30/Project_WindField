@@ -2,6 +2,7 @@
 
 import collections
 import datetime
+import math
 import os
 
 import numpy as np
@@ -9,31 +10,110 @@ import pygame
 
 import config
 import kernels
+import leaf_physics
 from gust import Gust
 from obstacles import Obstacles
-from render import Renderer
+from render import LEAF_COLORS, Renderer
 from scene import Scene
 from wind_grid import GridWind
 from wind_uniform import UniformWind
 
 RANDOM_SEED = 2026
 MESSAGE_SECONDS = 2.0
+HELP_SECONDS_AT_START = 8.0
 DEFAULT_PRESET = "1"
 PRESET_KEYS = {pygame.K_0: "0", pygame.K_1: "1", pygame.K_2: "2", pygame.K_3: "3"}
 
 
-def create_world(base_speed: float, preset_key: str = DEFAULT_PRESET):
-    """돌풍 신호, 공유 장애물, 좌우 화면을 새로 만든다.
+class World:
+    """한 번의 시뮬레이션에 필요한 것 전부: 돌풍, 공유 장애물, 좌우 화면."""
 
-    두 화면은 같은 돌풍과 같은 장애물을 쓰고, 물체는 같은 시드로 똑같이 시작한다.
+    def __init__(self, base_speed: float, preset_key: str = DEFAULT_PRESET) -> None:
+        self.gust = Gust(base_speed, np.random.default_rng(RANDOM_SEED))
+        self.obstacles = Obstacles()
+        self.obstacles.load_preset(preset_key)
+        self.scenes = [Scene(UniformWind(self.gust), self.obstacles, seed=RANDOM_SEED),
+                       Scene(GridWind(self.gust, self.obstacles), self.obstacles, seed=RANDOM_SEED)]
+        self.gust_history = collections.deque(
+            maxlen=int(config.GUST_HISTORY_SECONDS / config.DT))
+        self._rng = np.random.default_rng(RANDOM_SEED + 1)
+        self.spawn_leaves()
+
+    def step(self, dt: float) -> None:
+        self.gust.step(dt)
+        self.gust_history.append(self.gust.speed)
+        self.obstacles.update(dt)
+        for scene in self.scenes:
+            scene.step(dt)
+
+    def spawn_leaves(self) -> None:
+        """낙엽 한 묶음을 두 화면에 똑같이 뿌린다."""
+        count = config.LEAF_SPAWN_COUNT
+        pos = np.column_stack([self._rng.uniform(*config.LEAF_SPAWN_X, count),
+                               self._rng.uniform(*config.LEAF_SPAWN_Y, count)])
+        angle = self._rng.uniform(0.0, math.pi, count)
+        omega = self._rng.uniform(-3.0, 3.0, count)
+        color = self._rng.integers(0, len(LEAF_COLORS), count)
+        for scene in self.scenes:
+            scene.leaves.spawn(pos, angle, omega, color)
+
+
+class MouseTool:
+    """마우스 입력: 끄는 장애물 잡기, 정지 장애물 칠하기(왼쪽 버튼) / 지우기(오른쪽 버튼).
+
+    두 화면이 장애물을 공유하므로 어느 화면에서 해도 양쪽에 똑같이 반영된다.
     """
-    gust = Gust(base_speed, np.random.default_rng(RANDOM_SEED))
-    obstacles = Obstacles()
-    obstacles.load_preset(preset_key)
-    left = Scene(UniformWind(gust), obstacles, seed=RANDOM_SEED)
-    right = Scene(GridWind(gust, obstacles), obstacles, seed=RANDOM_SEED)
-    history = collections.deque(maxlen=int(config.GUST_HISTORY_SECONDS / config.DT))
-    return gust, obstacles, [left, right], history
+
+    def __init__(self) -> None:
+        self.mode: str | None = None   # "drag", "paint", "erase"
+        self.grab_offset = (0.0, 0.0)
+        self.last_point: tuple[float, float] | None = None
+
+    @staticmethod
+    def to_world(screen_pos: tuple[int, int]) -> tuple[float, float] | None:
+        """화면 좌표 -> 물리 좌표 [m]. HUD 위면 None."""
+        sx, sy = screen_pos
+        if sy >= config.PANEL_SIZE:
+            return None
+        local_x = sx % config.PANEL_SIZE
+        return local_x / config.PX_PER_M, (config.PANEL_SIZE - sy) / config.PX_PER_M
+
+    def press(self, button: int, screen_pos, obstacles: Obstacles) -> None:
+        point = self.to_world(screen_pos)
+        if point is None:
+            return
+        mover = obstacles.mover
+        if button == 1 and mover.contains(*point):
+            self.mode = "drag"
+            self.grab_offset = (point[0] - mover.x, point[1] - mover.y)
+            mover.target = (mover.x, mover.y)
+        elif button in (1, 3):
+            self.mode = "paint" if button == 1 else "erase"
+            self.last_point = point
+            obstacles.paint(np.array([point]), self.mode == "paint")
+
+    def move(self, screen_pos, obstacles: Obstacles) -> None:
+        if self.mode is None:
+            return
+        sx, sy = screen_pos
+        point = self.to_world((sx, min(sy, config.PANEL_SIZE - 1)))
+        if self.mode == "drag":
+            obstacles.mover.target = (point[0] - self.grab_offset[0],
+                                      point[1] - self.grab_offset[1])
+            return
+        # 빠르게 그어도 끊기지 않도록 지난 위치와 지금 위치 사이를 촘촘히 칠한다.
+        start = np.array(self.last_point)
+        end = np.array(point)
+        steps = max(1, int(np.linalg.norm(end - start) / (obstacles.h * 0.5)))
+        points = start + (end - start) * np.linspace(0.0, 1.0, steps + 1)[:, None]
+        obstacles.paint(points, self.mode == "paint")
+        self.last_point = point
+
+    def release(self, obstacles: Obstacles) -> None:
+        if self.mode == "drag":
+            obstacles.mover.target = None
+        self.mode = None
+        self.last_point = None
 
 
 def save_screenshot(screen: pygame.Surface) -> str:
@@ -54,11 +134,15 @@ def main() -> None:
     renderer.draw_loading("계산 코드 준비 중... (처음 실행할 때만 몇 초 걸립니다)")
     pygame.display.flip()
     kernels.warmup()
+    leaf_physics.warmup()
 
-    gust, obstacles, scenes, gust_history = create_world(config.WIND_BASE_SPEED)
-    show_arrows = True
-    show_smoke = False
+    world = World(config.WIND_BASE_SPEED)
+    mouse = MouseTool()
+    show_arrows, show_smoke = True, False
+    help_time_left = HELP_SECONDS_AT_START
+    show_help = True
     message, message_time_left = "", 0.0
+    spawn_timer = 0.0
     accumulator = 0.0
     running = True
 
@@ -69,42 +153,65 @@ def main() -> None:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                mouse.press(event.button, event.pos, world.obstacles)
+            elif event.type == pygame.MOUSEMOTION:
+                mouse.move(event.pos, world.obstacles)
+            elif event.type == pygame.MOUSEBUTTONUP:
+                mouse.release(world.obstacles)
             elif event.type == pygame.KEYDOWN:
+                # 도움말은 아무 키나 누르면 닫힌다 (H 키는 켜고 끄기).
+                show_help = show_help and event.key == pygame.K_h
                 if event.key == pygame.K_ESCAPE:
                     running = False
                 elif event.key == pygame.K_UP:
-                    gust.change_base_speed(+config.WIND_SPEED_STEP)
+                    world.gust.change_base_speed(+config.WIND_SPEED_STEP)
                 elif event.key == pygame.K_DOWN:
-                    gust.change_base_speed(-config.WIND_SPEED_STEP)
+                    world.gust.change_base_speed(-config.WIND_SPEED_STEP)
+                elif event.key == pygame.K_SPACE:
+                    world.spawn_leaves()
+                    spawn_timer = config.LEAF_SPAWN_INTERVAL
                 elif event.key == pygame.K_v:
                     show_arrows = not show_arrows
                 elif event.key == pygame.K_d:
                     show_smoke = not show_smoke
+                elif event.key == pygame.K_h:
+                    show_help = not show_help
+                    help_time_left = math.inf
                 elif event.key in PRESET_KEYS:
-                    obstacles.load_preset(PRESET_KEYS[event.key])
+                    world.obstacles.load_preset(PRESET_KEYS[event.key])
                 elif event.key == pygame.K_r:
                     # 초기화해도 사용자가 정한 바람 세기와 장면은 유지한다.
-                    gust, obstacles, scenes, gust_history = create_world(
-                        gust.base_speed, obstacles.preset_key)
+                    world = World(world.gust.base_speed, world.obstacles.preset_key)
+                    mouse.release(world.obstacles)
                     accumulator = 0.0
                 elif event.key == pygame.K_F12:
                     path = save_screenshot(screen)
                     message, message_time_left = f"저장: {path}", MESSAGE_SECONDS
+
+        # Space를 누르고 있으면 일정 간격으로 계속 뿌린다.
+        if pygame.key.get_pressed()[pygame.K_SPACE]:
+            spawn_timer -= frame_seconds
+            if spawn_timer <= 0.0:
+                world.spawn_leaves()
+                spawn_timer = config.LEAF_SPAWN_INTERVAL
 
         # ---------------------------------------------------- 물리 (고정 dt)
         # 화면 프레임 시간과 상관없이 항상 같은 dt로 물리를 진행한다.
         # 프레임이 크게 밀려도 한 번에 따라잡는 양을 제한해서 멈춤 현상을 막는다.
         accumulator += min(frame_seconds, config.MAX_STEPS_PER_FRAME * config.DT)
         while accumulator >= config.DT:
-            gust.step(config.DT)
-            gust_history.append(gust.speed)
-            for scene in scenes:
-                scene.step(config.DT)
+            world.step(config.DT)
             accumulator -= config.DT
 
         # ---------------------------------------------------- 그리기
+        help_time_left -= frame_seconds
+        if help_time_left <= 0.0:
+            show_help = False
+            help_time_left = math.inf
         message_time_left = max(0.0, message_time_left - frame_seconds)
-        renderer.draw(scenes, gust, gust_history, clock.get_fps(), show_arrows, show_smoke,
+        renderer.draw(world.scenes, world.gust, world.gust_history, clock.get_fps(),
+                      show_arrows, show_smoke, show_help,
                       message if message_time_left > 0.0 else "")
         pygame.display.flip()
 

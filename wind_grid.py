@@ -87,8 +87,33 @@ class GridWind:
         if self._mask_version == self.obstacles.version:
             return
         self._mask_version = self.obstacles.version
-        dim = self.dim
         solid = self.obstacles.solid
+        self._classify_faces(solid)
+
+        # 출구 없이 막힌 공기는 고체처럼(속도 0) 다룬다. kernels.connected_to_outflow 참고
+        reachable = kernels.connected_to_outflow(self._open[0], self._open[1])
+        trapped = ~solid & ~reachable
+        if trapped.any():
+            solid = solid | trapped
+            self._classify_faces(solid)
+        fluid = ~solid
+
+        # 압력 방정식 계수 (kernels.py 설명 참고)
+        open_u, open_v = self._open
+        open_count = open_u[:-1, :] + open_v[:, :-1] + open_u[1:, :] + open_v[:, 1:]
+        self._active = fluid & (open_count > 0)   # 압력을 계산할 칸
+        self._diag = open_count * self._active
+        self._plus_i = np.zeros(self.shape)
+        self._plus_i[:-1, :] = -open_u[1:-1, :]
+        self._plus_j = np.zeros(self.shape)
+        self._plus_j[:, :-1] = -open_v[:, 1:-1]
+
+        self.phi *= self._active
+        self.smoke[solid] = 0.0
+
+    def _classify_faces(self, solid: np.ndarray) -> None:
+        """면을 '열린 면'과 '속도가 정해진 면'으로 나누고, 고체에 닿은 면을 표시한다."""
+        dim = self.dim
         fluid = ~solid
 
         # 열린 면: 양쪽이 모두 공기인 면 + 공기가 빠져나가는 경계 면.
@@ -110,19 +135,6 @@ class GridWind:
             pad_low[k], pad_high[k] = (1, 0), (0, 1)
             self._solid_low.append(np.pad(solid, pad_low))
             self._solid_high.append(np.pad(solid, pad_high))
-
-        # 압력 방정식 계수 (kernels.py 설명 참고)
-        open_u, open_v = self._open
-        open_count = open_u[:-1, :] + open_u[1:, :] + open_v[:, :-1] + open_v[:, 1:]
-        self._active = fluid & (open_count > 0)   # 압력을 계산할 칸
-        self._diag = open_count * self._active
-        self._plus_i = np.zeros(self.shape)
-        self._plus_i[:-1, :] = -open_u[1:-1, :]
-        self._plus_j = np.zeros(self.shape)
-        self._plus_j[:, :-1] = -open_v[:, 1:-1]
-
-        self.phi *= self._active
-        self.smoke[solid] = 0.0
 
     # ------------------------------------------------------------ 경계 조건
     def _apply_boundaries(self) -> None:
