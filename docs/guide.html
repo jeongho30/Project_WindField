@@ -1,0 +1,1537 @@
+<title>바람 시뮬레이션 해설서</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: 왼쪽에 장 목록(넓은 화면에서 고정), 오른쪽에 한 번에 한 장. 장은 주소의 #이름으로 바뀐다. */
+:root {
+  --bg: #f3f5f8; --surface: #ffffff; --fg: #17202b; --muted: #5a6574; --line: #d5dbe3; --code-bg: #edf1f5;
+  --lecture: #2c62a3; --extend: #b5531b; --code: #2d7655;
+  --lecture-soft: #e3ecf7; --extend-soft: #f8e9df; --code-soft: #e2f1e9;
+  --font-display: "IBM Plex Sans KR", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --font-body: "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, "D2Coding", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10151c; --surface: #171f29; --fg: #e3e8ee; --muted: #9aa5b3; --line: #2a3441; --code-bg: #1d2733;
+    --lecture: #82b1ea; --extend: #f0995d; --code: #6fcb9d;
+    --lecture-soft: #1c2a3c; --extend-soft: #34241a; --code-soft: #18302a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10151c; --surface: #171f29; --fg: #e3e8ee; --muted: #9aa5b3; --line: #2a3441; --code-bg: #1d2733;
+  --lecture: #82b1ea; --extend: #f0995d; --code: #6fcb9d;
+  --lecture-soft: #1c2a3c; --extend-soft: #34241a; --code-soft: #18302a;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.75;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.layout { max-width: 1180px; margin: 0 auto; padding-block: 32px 80px; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 48px; }
+.side { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 20px); align-self: start; display: flex; flex-direction: column; gap: 14px; }
+.side .brand { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; line-height: 1.4; }
+.side .brand small { display: block; font-family: var(--font-body); font-weight: 400; font-size: 0.8rem; color: var(--muted); }
+.toc { display: flex; flex-direction: column; gap: 2px; font-size: 0.92rem; }
+.toc a { color: var(--fg); text-decoration: none; padding: 5px 10px; border-radius: 6px; display: flex; gap: 8px; }
+.toc a .n { color: var(--muted); font-family: var(--font-mono); font-size: 0.8rem; min-width: 2.2em; padding-top: 2px; }
+.toc a:hover { background: var(--code-bg); }
+.toc a[aria-current="page"] { background: var(--lecture-soft); color: var(--lecture); font-weight: 500; }
+.side .maplink { font-size: 0.85rem; }
+main { min-width: 0; }
+h1, h2, h3, h4 { font-family: var(--font-display); text-wrap: balance; line-height: 1.35; margin: 0; }
+h2 { font-size: 1.75rem; }
+h3 { font-size: 1.22rem; margin-top: 12px; }
+h4 { font-size: 1rem; }
+p { margin: 0; }
+a { color: var(--lecture); }
+a:focus-visible { outline: 2px solid var(--extend); outline-offset: 2px; border-radius: 3px; }
+code { font-family: var(--font-mono); font-size: 0.86em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.chapter { display: flex; flex-direction: column; gap: 22px; max-width: 820px; }
+.ch-head { display: flex; flex-direction: column; gap: 10px; }
+.ch-num { font-family: var(--font-mono); font-size: 0.82rem; letter-spacing: 0.08em; color: var(--muted); }
+.ch-lede { font-size: 1.06rem; }
+.goals { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; display: flex; flex-direction: column; gap: 6px; }
+.goals h4 { font-size: 0.85rem; color: var(--muted); letter-spacing: 0.04em; }
+.goals ul { margin: 0; padding-left: 20px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; font-size: 0.8rem; font-weight: 500; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.chip.lec { background: var(--lecture-soft); color: var(--lecture); }
+.chip.ext { background: var(--extend-soft); color: var(--extend); }
+.chip.cod { background: var(--code-soft); color: var(--code); }
+ul, ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+.eq { font-family: "Times New Roman", "Noto Serif KR", serif; font-size: 1.08rem; background: var(--code-bg); border-radius: 8px; padding: 10px 16px; overflow-x: auto; white-space: nowrap; }
+.eq.multi { white-space: normal; display: flex; flex-direction: column; gap: 4px; }
+.box { border-radius: 10px; padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; }
+.box h4 { font-size: 0.88rem; letter-spacing: 0.03em; }
+.box.idea { background: var(--lecture-soft); } .box.idea h4 { color: var(--lecture); }
+.box.warn { background: var(--extend-soft); } .box.warn h4 { color: var(--extend); }
+.box.sum { background: var(--code-soft); } .box.sum h4 { color: var(--code); }
+.box.q { background: var(--surface); border: 1px solid var(--line); }
+.walk { display: flex; flex-direction: column; gap: 10px; }
+.walk .label { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+pre { margin: 0; background: var(--code-bg); border-radius: 8px; padding: 12px 16px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.83rem; line-height: 1.65; }
+pre .cm { color: var(--muted); }
+pre .mk, .walk ol .mk { color: var(--extend); font-weight: 700; font-family: var(--font-body); }
+.walk ol { list-style: none; padding-left: 0; gap: 6px; font-size: 0.95rem; }
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-display); font-size: 0.86rem; }
+tbody tr:last-child td { border-bottom: none; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.bad { color: var(--extend); font-weight: 500; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.figbox { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; overflow-x: auto; }
+.figbox svg { display: block; width: 100%; height: auto; min-width: 520px; }
+.shot { border-radius: 10px; border: 1px solid var(--line); display: block; width: 100%; height: auto; }
+figcaption { font-size: 0.9rem; color: var(--muted); }
+.dg { color: var(--fg); }
+.dg text { fill: currentColor; font-family: var(--font-body); font-size: 12.5px; }
+.dg .small { font-size: 11px; fill: var(--muted); }
+.dg .title { font-weight: 700; font-size: 13px; }
+.dg .box { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; }
+.dg .box-lec { fill: var(--lecture-soft); stroke: var(--lecture); stroke-width: 1.2; }
+.dg .box-ext { fill: var(--extend-soft); stroke: var(--extend); stroke-width: 1.2; }
+.dg .box-code { fill: var(--code-soft); stroke: var(--code); stroke-width: 1.2; }
+.dg .line { stroke: currentColor; stroke-width: 1.4; fill: none; }
+.dg .faint { stroke: var(--line); stroke-width: 1; fill: none; }
+.dg .dash { stroke-dasharray: 5 4; }
+.dg .lec-stroke { stroke: var(--lecture); } .dg .ext-stroke { stroke: var(--extend); } .dg .code-stroke { stroke: var(--code); }
+.dg .lec-fill { fill: var(--lecture); } .dg .ext-fill { fill: var(--extend); } .dg .code-fill { fill: var(--code); }
+.dg .fg-fill { fill: currentColor; } .dg .muted-fill { fill: var(--muted); }
+.dg .solid-cell { fill: var(--muted); fill-opacity: 0.28; stroke: var(--muted); stroke-width: 1; }
+.dg .lec-text { fill: var(--lecture); } .dg .ext-text { fill: var(--extend); } .dg .code-text { fill: var(--code); }
+.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 12px; }
+.pager a { text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 0.92rem; }
+.pager a:hover { border-color: var(--lecture); }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.grid2 > * { min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; font-size: 0.94rem; }
+.card h4 { font-size: 0.95rem; }
+.qa dt { font-weight: 700; font-family: var(--font-display); }
+.qa dd { margin: 2px 0 12px 0; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .side { position: static; }
+  .toc { flex-direction: row; flex-wrap: wrap; }
+  .toc a .n { min-width: 0; }
+}
+@media (max-width: 640px) {
+  .grid2 { grid-template-columns: minmax(0, 1fr); }
+  h2 { font-size: 1.45rem; }
+}
+</style>
+
+<div class="layout">
+<aside class="side">
+  <div class="brand">바람 시뮬레이션 해설서<small>처음 보는 사람을 위한 개념과 코드 설명</small></div>
+  <nav class="toc" aria-label="장 목록">
+    <a href="#start"><span class="n">0</span><span>시작하기</span></a>
+    <a href="#loop"><span class="n">1</span><span>게임 루프와 시간</span></a>
+    <a href="#integrate"><span class="n">2</span><span>한 걸음씩 진행하기: 수치 적분</span></a>
+    <a href="#field"><span class="n">3</span><span>바람을 함수로: 벡터장과 돌풍</span></a>
+    <a href="#grid"><span class="n">4</span><span>격자 위의 공기 (1): 저장과 이동</span></a>
+    <a href="#project"><span class="n">5</span><span>격자 위의 공기 (2): 발산과 투영</span></a>
+    <a href="#solver"><span class="n">6</span><span>압력 방정식 빨리 풀기</span></a>
+    <a href="#leaf"><span class="n">7</span><span>낙엽: 회전하는 판</span></a>
+    <a href="#collision"><span class="n">8</span><span>부딪힘: 판정과 충격량</span></a>
+    <a href="#compare"><span class="n">9</span><span>두 화면 비교와 검증</span></a>
+    <a href="#glossary"><span class="n">부록</span><span>용어집</span></a>
+  </nav>
+  <a class="maplink" href="https://claude.ai/artifact/F71jRMjwkgejkEBMaNbC31" target="_blank" rel="noopener">한 장으로 보는 개념 지도 ↗</a>
+</aside>
+
+<main>
+
+<!-- ================================================================== 0 -->
+<article class="chapter" data-view="start" id="start">
+  <header class="ch-head">
+    <span class="ch-num">0장</span>
+    <h2>시작하기: 이 프로그램은 무엇을 보여 주나</h2>
+    <p class="ch-lede">게임 속 바람은 흔히 "모든 곳에서 같은 방향으로 미는 힘" 하나로 처리된다. 그러면 벽 뒤에 숨은 나뭇잎도 벽 앞의 나뭇잎과 똑같이 날린다. 이 프로젝트는 화면을 둘로 나눠, 왼쪽에는 그런 흔한 바람을, 오른쪽에는 공기의 흐름을 실제로 계산한 바람을 같은 조건으로 돌려 차이를 보여 준다.</p>
+  </header>
+
+  <figure>
+    <img class="shot" src="img/wall.png" alt="프로그램 화면. 왼쪽은 화살표가 모두 오른쪽을 향하고 낙엽이 벽 앞면에 붙어 있다. 오른쪽은 화살표가 벽을 타고 위로 넘어가고 벽 뒤에서는 거꾸로 돈다." width="1280" height="720">
+    <figcaption>"벽 하나" 장면을 9초 돌린 화면. 왼쪽 = 흔한 게임 바람, 오른쪽 = 공기 흐름을 계산한 바람. 아래 HUD에 두 화면의 비교 수치가 나온다.</figcaption>
+  </figure>
+
+  <h3>화면에서 볼 것</h3>
+  <ul>
+    <li><b>파란 화살표</b>: 그 자리의 바람 방향과 세기. 왼쪽은 어디서나 같고, 오른쪽은 벽을 타고 넘으며 벽 뒤에서는 거꾸로 돈다.</li>
+    <li><b>작은 점</b>: 먼지. 바람을 거의 그대로 따라가는 가벼운 입자라서 흐름을 눈으로 보여 준다.</li>
+    <li><b>주황·갈색 조각</b>: 낙엽. 기울기와 회전이 있는 얇은 판으로 계산한다. 왼쪽에서는 바람이 낙엽을 벽에 계속 눌러 붙이고, 오른쪽에서는 공기가 벽을 넘어가며 낙엽도 함께 넘긴다.</li>
+    <li><b>회색 벽</b>: 정지 장애물. <b>파란 막대</b>: 마우스로 잡아 끌 수 있는 장애물. 오른쪽 화면에서는 끌면 주변 공기가 밀려난다.</li>
+    <li><b>주황 테두리</b>: 벽 뒤의 "바람 그늘"을 재는 영역. HUD의 "벽 뒤 풍속 100% · 6%"가 이 영역의 평균 바람을 들어오는 바람과 비교한 값이다.</li>
+  </ul>
+
+  <div class="box idea">
+    <h4>한 문장으로</h4>
+    <p>오른쪽 화면은 매 순간 "공기는 눌려서 줄어들지 않는다"는 조건을 계산으로 맞춰서, 장애물을 돌아가는 바람을 만든다. 이 계산이 해설서의 중심(4~6장)이다.</p>
+  </div>
+
+  <h3>필요한 배경 (빠른 복습)</h3>
+  <p>고등학교 수학·물리와 기초 파이썬 정도면 된다. 아래 다섯 가지만 기억해 두자.</p>
+  <div class="grid2">
+    <div class="card"><h4>벡터</h4><p>방향과 크기가 있는 양. 2D에서는 숫자 두 개 (x, y). 속도 (3, 0)은 "오른쪽으로 초속 3 m". 길이는 √(x² + y²).</p></div>
+    <div class="card"><h4>속도와 가속도</h4><p>속도 = 위치가 바뀌는 빠르기, 가속도 = 속도가 바뀌는 빠르기. 단위는 m/s, m/s².</p></div>
+    <div class="card"><h4>뉴턴 제2법칙</h4><p>F = m·a. 힘을 질량으로 나누면 가속도. 이 프로젝트의 모든 움직임은 결국 "힘 → 가속도 → 속도 → 위치" 순서로 계산된다.</p></div>
+    <div class="card"><h4>미분과 편미분</h4><p>미분 = 어떤 값이 바뀌는 빠르기(그래프의 기울기). 편미분 ∂f/∂x = 다른 변수는 고정하고 x 방향으로만 본 기울기.</p></div>
+    <div class="card"><h4>numpy 배열</h4><p>숫자를 표처럼 담는 파이썬 배열. <code>a[i, j]</code>에서 이 프로젝트는 i를 가로(x) 칸 번호, j를 세로(y) 칸 번호로 쓴다.</p></div>
+    <div class="card"><h4>단위와 크기</h4><p>모든 계산은 미터·초. 화면 하나 = 6.4 m × 6.4 m, 1 m = 100 픽셀. 공기는 64 × 64 칸으로 나누고 한 칸은 0.1 m.</p></div>
+  </div>
+
+  <h3>전체 흐름</h3>
+  <figure>
+    <div class="figbox">
+      <svg class="dg" viewBox="0 0 880 470" role="img" aria-label="게임 루프가 고정 dt로 돌풍, 장애물, 두 화면을 차례로 진행하고, 화면마다 바람, 먼지, 낙엽 순서로 계산한 뒤 그린다. 격자 바람은 이류, 경계 조건, 투영, 연기 순서이고 낙엽은 끝점 바람, 힘과 토크, 적분, 충돌 순서다.">
+        <defs>
+          <marker id="f-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="fg-fill"/></marker>
+          <marker id="f-ah-ext" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ext-fill"/></marker>
+        </defs>
+
+        <!-- 되풀이 화살표 -->
+        <path d="M 657 48 L 657 22 L 222 22 L 222 44" class="line ext-stroke" marker-end="url(#f-ah-ext)"/>
+        <text x="440" y="16" text-anchor="middle" class="ext-text">lag가 dt(1/60 s)보다 크면 되풀이</text>
+
+        <!-- 1행 -->
+        <rect x="15" y="48" width="125" height="58" rx="8" class="box"/>
+        <text x="77" y="72" text-anchor="middle" class="title">입력</text>
+        <text x="77" y="92" text-anchor="middle" class="small">키 · 마우스 이벤트</text>
+        <text x="77" y="124" text-anchor="middle" class="small lec-text">강의 03</text>
+
+        <rect x="160" y="48" width="125" height="58" rx="8" class="box-lec"/>
+        <text x="222" y="72" text-anchor="middle" class="title">고정 dt 루프</text>
+        <text x="222" y="92" text-anchor="middle" class="small">lag 쌓기</text>
+        <text x="222" y="124" text-anchor="middle" class="small lec-text">강의 02 Game Loop</text>
+
+        <rect x="305" y="48" width="125" height="58" rx="8" class="box"/>
+        <text x="367" y="72" text-anchor="middle" class="title">돌풍</text>
+        <text x="367" y="92" text-anchor="middle" class="small">gust.step</text>
+        <text x="367" y="124" text-anchor="middle" class="small ext-text">OU 무작위 변화</text>
+
+        <rect x="450" y="48" width="125" height="58" rx="8" class="box"/>
+        <text x="512" y="72" text-anchor="middle" class="title">장애물</text>
+        <text x="512" y="92" text-anchor="middle" class="small">obstacles.update</text>
+        <text x="512" y="124" text-anchor="middle" class="small ext-text">고체 속도 칠하기</text>
+
+        <rect x="595" y="48" width="125" height="58" rx="8" class="box"/>
+        <text x="657" y="72" text-anchor="middle" class="title">화면 2개</text>
+        <text x="657" y="92" text-anchor="middle" class="small">Scene.step × 2</text>
+        <text x="657" y="124" text-anchor="middle" class="small">같은 시드로 출발</text>
+
+        <rect x="740" y="48" width="125" height="58" rx="8" class="box"/>
+        <text x="802" y="72" text-anchor="middle" class="title">그리기</text>
+        <text x="802" y="92" text-anchor="middle" class="small">render.draw</text>
+        <text x="802" y="124" text-anchor="middle" class="small lec-text">강의 02 좌표계</text>
+
+        <line x1="140" y1="77" x2="157" y2="77" class="line" marker-end="url(#f-ah)"/>
+        <line x1="285" y1="77" x2="302" y2="77" class="line" marker-end="url(#f-ah)"/>
+        <line x1="430" y1="77" x2="447" y2="77" class="line" marker-end="url(#f-ah)"/>
+        <line x1="575" y1="77" x2="592" y2="77" class="line" marker-end="url(#f-ah)"/>
+        <line x1="720" y1="77" x2="737" y2="77" class="line" marker-end="url(#f-ah)"/>
+
+        <!-- 2행: Scene.step 안 -->
+        <path d="M 657 132 L 657 150 L 367 150 L 367 166" class="line dash" marker-end="url(#f-ah)"/>
+        <text x="512" y="145" text-anchor="middle" class="small">화면마다 이 순서로</text>
+
+        <rect x="305" y="168" width="125" height="52" rx="8" class="box"/>
+        <text x="367" y="190" text-anchor="middle" class="title">바람</text>
+        <text x="367" y="208" text-anchor="middle" class="small">왼쪽 균일 / 오른쪽 격자</text>
+
+        <rect x="450" y="168" width="125" height="52" rx="8" class="box"/>
+        <text x="512" y="190" text-anchor="middle" class="title">먼지</text>
+        <text x="512" y="208" text-anchor="middle" class="small">바람 따라가기</text>
+
+        <rect x="595" y="168" width="125" height="52" rx="8" class="box"/>
+        <text x="657" y="190" text-anchor="middle" class="title">낙엽</text>
+        <text x="657" y="208" text-anchor="middle" class="small">회전하는 판</text>
+
+        <line x1="430" y1="194" x2="447" y2="194" class="line" marker-end="url(#f-ah)"/>
+        <line x1="575" y1="194" x2="592" y2="194" class="line" marker-end="url(#f-ah)"/>
+
+        <!-- 3행: 격자 바람 -->
+        <text x="15" y="282" class="title">오른쪽 화면의 바람</text>
+        <text x="15" y="300" class="small">wind_grid.py · 한 스텝</text>
+        <rect x="160" y="262" width="125" height="56" rx="8" class="box"/>
+        <text x="222" y="285" text-anchor="middle" class="title">이류</text>
+        <text x="222" y="304" text-anchor="middle" class="small">거슬러 따라가기</text>
+        <text x="222" y="336" text-anchor="middle" class="small lec-text">강의 04 midpoint</text>
+
+        <rect x="305" y="262" width="125" height="56" rx="8" class="box"/>
+        <text x="367" y="285" text-anchor="middle" class="title">경계 조건</text>
+        <text x="367" y="304" text-anchor="middle" class="small">유입 · 벽 · 고체</text>
+        <text x="367" y="336" text-anchor="middle" class="small ext-text">고체 속도</text>
+
+        <rect x="450" y="262" width="125" height="56" rx="8" class="box-lec"/>
+        <text x="512" y="285" text-anchor="middle" class="title">투영</text>
+        <text x="512" y="304" text-anchor="middle" class="small">발산 없애기</text>
+        <text x="512" y="336" text-anchor="middle" class="small lec-text">수학 04 발산·라플라시안</text>
+
+        <rect x="595" y="262" width="125" height="56" rx="8" class="box"/>
+        <text x="657" y="285" text-anchor="middle" class="title">연기</text>
+        <text x="657" y="304" text-anchor="middle" class="small">이류 다시 쓰기</text>
+
+        <line x1="285" y1="290" x2="302" y2="290" class="line" marker-end="url(#f-ah)"/>
+        <line x1="430" y1="290" x2="447" y2="290" class="line" marker-end="url(#f-ah)"/>
+        <line x1="575" y1="290" x2="592" y2="290" class="line" marker-end="url(#f-ah)"/>
+
+        <!-- 4행: 낙엽 -->
+        <text x="15" y="392" class="title">낙엽</text>
+        <text x="15" y="410" class="small">leaf_physics.py</text>
+        <text x="15" y="426" class="small ext-text">한 스텝을 10번 나눠 반복</text>
+        <rect x="160" y="372" width="125" height="56" rx="8" class="box"/>
+        <text x="222" y="395" text-anchor="middle" class="title">끝점 바람 읽기</text>
+        <text x="222" y="414" text-anchor="middle" class="small">velocity_at</text>
+        <text x="222" y="446" text-anchor="middle" class="small lec-text">수학 04 벡터장</text>
+
+        <rect x="305" y="372" width="125" height="56" rx="8" class="box"/>
+        <text x="367" y="395" text-anchor="middle" class="title">힘 · 토크</text>
+        <text x="367" y="414" text-anchor="middle" class="small">항력, r × F</text>
+        <text x="367" y="446" text-anchor="middle" class="small lec-text">수학 07 내적 · 08 외적</text>
+
+        <rect x="450" y="372" width="125" height="56" rx="8" class="box-lec"/>
+        <text x="512" y="395" text-anchor="middle" class="title">속도 → 위치</text>
+        <text x="512" y="414" text-anchor="middle" class="small">semi-implicit Euler</text>
+        <text x="512" y="446" text-anchor="middle" class="small lec-text">강의 04</text>
+
+        <rect x="595" y="372" width="125" height="56" rx="8" class="box"/>
+        <text x="657" y="395" text-anchor="middle" class="title">충돌</text>
+        <text x="657" y="414" text-anchor="middle" class="small">충격량 + 마찰</text>
+        <text x="657" y="446" text-anchor="middle" class="small lec-text">강의 06 · 07</text>
+
+        <line x1="285" y1="400" x2="302" y2="400" class="line" marker-end="url(#f-ah)"/>
+        <line x1="430" y1="400" x2="447" y2="400" class="line" marker-end="url(#f-ah)"/>
+        <line x1="575" y1="400" x2="592" y2="400" class="line" marker-end="url(#f-ah)"/>
+        <path d="M 720 400 L 745 400 L 745 360 L 222 360 L 222 369" class="line dash ext-stroke" marker-end="url(#f-ah-ext)"/>
+        <text x="760" y="404" class="small ext-text">10번</text>
+      </svg>
+    </div>
+    <figcaption><code>main.py</code>의 루프가 흐른 시간을 쌓아 두었다가 1/60초씩 <code>World.step</code>을 부른다. 한 스텝 안에서 돌풍과 장애물을 먼저 진행하고, 왼쪽·오른쪽 화면이 같은 순서(바람 → 먼지 → 낙엽)로 계산된다. 아래 두 줄은 오른쪽 화면의 격자 바람과 낙엽 한 장 안에서 일어나는 일이다.</figcaption>
+  </figure>
+
+  <h3>파일 지도</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>파일</th><th>하는 일</th><th>설명하는 장</th></tr></thead>
+    <tbody>
+      <tr><td><code>main.py</code></td><td>게임 루프, 키·마우스 입력, 두 화면 묶음(World)</td><td>1장</td></tr>
+      <tr><td><code>config.py</code></td><td>모든 설정값(격자 크기, dt, 낙엽 질량 등)</td><td>곳곳</td></tr>
+      <tr><td><code>gust.py</code></td><td>시간에 따라 변하는 돌풍 세기</td><td>3장</td></tr>
+      <tr><td><code>wind_uniform.py</code></td><td>왼쪽 바람: 어디서나 같은 바람</td><td>3장</td></tr>
+      <tr><td><code>obstacles.py</code></td><td>장애물: 고체 칸 표, 끄는 장애물, 칠하기</td><td>3장</td></tr>
+      <tr><td><code>grid_ops.py</code></td><td>격자 계산 도구: 위치, 보간, 발산, 기울기</td><td>4·5장</td></tr>
+      <tr><td><code>wind_grid.py</code></td><td>오른쪽 바람: 격자 위 공기 흐름</td><td>4·5장</td></tr>
+      <tr><td><code>kernels.py</code></td><td>빠르게 컴파일되는 계산: 이류, 압력 방정식 풀이</td><td>4·6장</td></tr>
+      <tr><td><code>bodies.py</code>, <code>leaf_physics.py</code></td><td>먼지와 낙엽, 낙엽의 힘·회전·충돌</td><td>2·7·8장</td></tr>
+      <tr><td><code>scene.py</code></td><td>화면 하나 = 바람 모델 + 물체들, 비교 수치</td><td>3·9장</td></tr>
+      <tr><td><code>render.py</code></td><td>그리기와 HUD</td><td>1장</td></tr>
+    </tbody>
+  </table></div>
+
+  <nav class="pager"><span></span><a href="#loop">다음: 1장 게임 루프와 시간 →</a></nav>
+</article>
+
+<!-- ================================================================== 1 -->
+<article class="chapter" data-view="loop" id="loop">
+  <header class="ch-head">
+    <span class="ch-num">1장</span>
+    <h2>게임 루프와 시간</h2>
+    <p class="ch-lede">게임은 정지 화면을 1초에 수십 장씩 빠르게 넘기는 것이다. 한 장을 만들 때마다 입력을 읽고, 세상을 조금 진행하고, 그린다. 문제는 "조금"이 얼마인지다.</p>
+    <div class="chips"><span class="chip lec">강의 02 Game Loop</span><span class="chip lec">실습 02 프레임과 물리</span><span class="chip cod">main.py · render.py</span></div>
+  </header>
+  <div class="goals"><h4>이 장을 읽고 나면</h4><ul>
+    <li>프레임과 dt가 무엇인지 안다.</li>
+    <li>물리를 왜 "고정된 시간 간격"으로 진행하는지 설명할 수 있다.</li>
+    <li><code>main.py</code>의 루프와 <code>World.step</code>이 하는 일을 읽을 수 있다.</li>
+    <li>물리 좌표(미터)를 화면 좌표(픽셀)로 바꾸는 법을 안다.</li>
+  </ul></div>
+
+  <h3>1.1 프레임과 dt</h3>
+  <p>게임 루프는 <b>입력 → 갱신 → 그리기</b>를 끝없이 되풀이한다. 한 바퀴가 <b>프레임</b>이다. 1초에 60번 돌면 60 FPS이고, 한 프레임은 약 1/60초 = 16.7 ms다. 갱신 단계에서 세상을 진행하는 시간의 길이를 <b>dt</b>(delta time)라고 부른다.</p>
+
+  <h3>1.2 문제: 프레임 길이는 들쭉날쭉하다</h3>
+  <p>그릴 것이 많거나 다른 프로그램이 CPU를 쓰면 어떤 프레임은 12 ms, 어떤 프레임은 30 ms가 걸린다. 가장 쉬운 방법은 "지난 프레임에 걸린 시간"을 그대로 dt로 쓰는 것인데, 두 가지 문제가 생긴다.</p>
+  <ul>
+    <li><b>컴퓨터마다 결과가 달라진다.</b> 수치 계산은 dt에 따라 오차가 달라서, 빠른 컴퓨터와 느린 컴퓨터에서 낙엽이 다른 곳에 떨어진다. 실습 02에서 "프레임이 다르면 물리 결과가 달라질 수 있다"고 배운 것이 이것이다.</li>
+    <li><b>긴 프레임에서 값이 터질 수 있다.</b> dt가 크면 계산이 불안정해진다(2장에서 자세히).</li>
+  </ul>
+
+  <h3>1.3 해법: 시간을 통에 모았다가 일정하게 쓰기</h3>
+  <p>흐른 시간을 통(코드의 <code>accumulator</code>, 강의의 <code>lag</code>)에 쌓아 두고, 통에 1/60초 이상 차 있으면 물리를 정확히 1/60초 진행하고 그만큼 뺀다. 화면은 들쭉날쭉해도 물리는 항상 같은 간격으로 진행된다.</p>
+  <figure>
+    <div class="figbox">
+      <svg class="dg" viewBox="0 0 760 210" role="img" aria-label="위 줄은 길이가 17, 25, 12, 30 밀리초로 들쭉날쭉한 화면 프레임이고, 아래 줄은 16.7 밀리초마다 일정하게 일어나는 물리 스텝이다. 앞의 세 프레임 끝에서는 물리가 한 번씩, 마지막 30 밀리초 프레임 끝에서는 두 번 진행된다.">
+        <defs><marker id="t-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ext-fill"/></marker></defs>
+        <text x="40" y="24" class="title">화면 프레임 (길이가 들쭉날쭉)</text>
+        <rect x="40" y="34" width="127" height="40" rx="5" class="box"/><text x="103" y="59" text-anchor="middle">17 ms</text>
+        <rect x="167" y="34" width="188" height="40" rx="5" class="box"/><text x="261" y="59" text-anchor="middle">25 ms</text>
+        <rect x="355" y="34" width="90" height="40" rx="5" class="box"/><text x="400" y="59" text-anchor="middle">12 ms</text>
+        <rect x="445" y="34" width="225" height="40" rx="5" class="box"/><text x="557" y="59" text-anchor="middle">30 ms</text>
+        <text x="40" y="124" class="title">물리 스텝 (항상 1/60 s ≈ 16.7 ms 간격)</text>
+        <rect x="156" y="134" width="18" height="26" rx="3" class="box-lec"/>
+        <rect x="281" y="134" width="18" height="26" rx="3" class="box-lec"/>
+        <rect x="406" y="134" width="18" height="26" rx="3" class="box-lec"/>
+        <rect x="531" y="134" width="18" height="26" rx="3" class="box-lec"/>
+        <rect x="656" y="134" width="18" height="26" rx="3" class="box-lec"/>
+        <line x1="167" y1="74" x2="166" y2="131" class="line ext-stroke" marker-end="url(#t-ah)"/>
+        <line x1="355" y1="74" x2="292" y2="131" class="line ext-stroke" marker-end="url(#t-ah)"/>
+        <line x1="445" y1="74" x2="417" y2="131" class="line ext-stroke" marker-end="url(#t-ah)"/>
+        <line x1="670" y1="74" x2="542" y2="131" class="line ext-stroke" marker-end="url(#t-ah)"/>
+        <line x1="670" y1="74" x2="666" y2="131" class="line ext-stroke" marker-end="url(#t-ah)"/>
+        <text x="690" y="108" class="small ext-text">밀린 시간이</text>
+        <text x="690" y="122" class="small ext-text">2스텝 분량</text>
+        <line x1="40" y1="186" x2="715" y2="186" class="line"/>
+        <line x1="40" y1="181" x2="40" y2="191" class="line"/><text x="40" y="204" text-anchor="middle" class="small">0</text>
+        <line x1="265" y1="181" x2="265" y2="191" class="line"/><text x="265" y="204" text-anchor="middle" class="small">30 ms</text>
+        <line x1="490" y1="181" x2="490" y2="191" class="line"/><text x="490" y="204" text-anchor="middle" class="small">60 ms</text>
+        <line x1="715" y1="181" x2="715" y2="191" class="line"/><text x="715" y="204" text-anchor="middle" class="small">90 ms</text>
+      </svg>
+    </div>
+    <figcaption>각 프레임이 끝날 때, 통에 쌓인 시간만큼 물리를 1/60초씩 진행한다. 짧은 프레임 뒤에는 한 번, 30 ms짜리 긴 프레임 뒤에는 두 번 진행된다. 물리 스텝의 간격은 언제나 같다.</figcaption>
+  </figure>
+
+  <h3>1.4 코드 읽기: main.py의 루프</h3>
+  <div class="walk">
+    <span class="label">main.py (줄임)</span>
+<pre>frame_seconds = clock.tick(config.FPS_LIMIT) / 1000.0          <span class="mk">①</span>
+...
+accumulator += min(frame_seconds,
+                   config.MAX_STEPS_PER_FRAME * config.DT)      <span class="mk">②</span>
+while accumulator &gt;= config.DT:                                 <span class="mk">③</span>
+    world.step(config.DT)                                       <span class="mk">④</span>
+    accumulator -= config.DT                                    <span class="mk">⑤</span></pre>
+    <ol>
+      <li><span class="mk">①</span> <code>clock.tick(60)</code>은 루프가 1초에 60번을 넘지 않게 기다려 주고, 지난 프레임에 걸린 시간을 밀리초로 돌려준다. 1000으로 나눠 초로 바꾼다.</li>
+      <li><span class="mk">②</span> 흐른 시간을 통에 넣는다. 단, 한 번에 최대 5스텝 분량까지만 넣는다. 물리 계산이 그리기보다 오래 걸리면 밀린 시간이 계속 늘어나 프로그램이 따라잡기만 하다 멈춰 버리기 때문이다.</li>
+      <li><span class="mk">③</span> 통에 dt(1/60초) 이상 남아 있는 동안 반복한다.</li>
+      <li><span class="mk">④</span> 세상을 정확히 dt만큼 진행한다.</li>
+      <li><span class="mk">⑤</span> 쓴 만큼 통에서 뺀다. 남은 자투리는 다음 프레임으로 넘어간다.</li>
+    </ol>
+  </div>
+
+  <h3>1.5 물리 한 스텝에서 일어나는 일</h3>
+  <div class="walk">
+    <span class="label">main.py · World.step</span>
+<pre>def step(self, dt):
+    self.gust.step(dt)                            <span class="cm"># 돌풍 세기 갱신 (두 화면 공용)</span>   <span class="mk">①</span>
+    self.gust_history.append(self.gust.speed)     <span class="cm"># HUD 그래프용 기록</span>
+    self.obstacles.update(dt)                     <span class="cm"># 끄는 장애물 이동 (두 화면 공용)</span> <span class="mk">②</span>
+    for scene in self.scenes:                     <span class="cm"># 왼쪽 화면, 오른쪽 화면</span>       <span class="mk">③</span>
+        scene.step(dt)                            <span class="cm"># 바람 → 먼지 → 낙엽</span></pre>
+    <ol>
+      <li><span class="mk">①②</span> 두 화면이 함께 쓰는 것(돌풍, 장애물)을 먼저 <b>한 번만</b> 진행한다. 그래야 두 화면이 정확히 같은 조건을 본다.</li>
+      <li><span class="mk">③</span> 화면마다 바람을 먼저 진행하고, 그 바람 속에서 먼지와 낙엽을 움직인다(<code>scene.py</code>의 <code>Scene.step</code>).</li>
+    </ol>
+  </div>
+
+  <h3>1.6 미터를 픽셀로: 좌표 바꾸기</h3>
+  <p>물리는 "y가 위로 갈수록 커지는" 수학 좌표를 쓰지만, 화면은 원점이 왼쪽 위이고 y가 아래로 커진다(강의 02). 그래서 그릴 때만 바꾼다.</p>
+  <div class="eq">x<sub>px</sub> = 100·x &nbsp;&nbsp;&nbsp; y<sub>px</sub> = 640 − 100·y &nbsp;&nbsp;&nbsp; (화면 하나는 640 × 640 픽셀, 1 m = 100 px)</div>
+  <p>예: 벽 꼭대기 (2.0 m, 2.6 m) → (200 px, 380 px). 위 스크린숏에서 벽 꼭대기가 화면 위에서 380 px쯤에 있는 것을 확인할 수 있다. 코드는 <code>render.py</code>의 <code>world_to_px</code>다.</p>
+
+  <div class="box sum"><h4>정리</h4><ul>
+    <li>화면 프레임은 들쭉날쭉해도 물리는 1/60초씩 일정하게 진행한다(통에 쌓았다가 쓰기).</li>
+    <li>밀린 시간은 한 번에 5스텝까지만 따라잡아 멈춤을 막는다.</li>
+    <li>공용인 돌풍·장애물을 먼저 진행하고, 두 화면을 같은 순서로 진행한다.</li>
+  </ul></div>
+  <div class="box q"><h4>생각해 볼 질문</h4><ul>
+    <li>프레임 하나가 40 ms 걸렸고 통에 5 ms가 남아 있었다면 물리는 몇 번 진행될까? (45 ms ÷ 16.7 ms → 2번, 약 11.7 ms가 남는다)</li>
+    <li>물리 한 스텝 계산에 20 ms가 걸리는 느린 컴퓨터라면 ②의 상한이 없을 때 어떤 일이 생길까?</li>
+  </ul></div>
+  <nav class="pager"><a href="#start">← 0장 시작하기</a><a href="#integrate">다음: 2장 수치 적분 →</a></nav>
+</article>
+
+<!-- ================================================================== 2 -->
+<article class="chapter" data-view="integrate" id="integrate">
+  <header class="ch-head">
+    <span class="ch-num">2장</span>
+    <h2>한 걸음씩 진행하기: 수치 적분</h2>
+    <p class="ch-lede">물리 법칙은 "지금 얼마나 빨리 바뀌는가"로 적혀 있다. 컴퓨터는 이 변화를 dt만큼씩 끊어서 더해 간다. 이 장은 그 방법과, 잘못하면 값이 터지는 이유를 다룬다.</p>
+    <div class="chips"><span class="chip lec">강의 04 Euler · semi-implicit Euler · 암시적/명시적 · midpoint</span><span class="chip cod">bodies.py · leaf_physics.py</span></div>
+  </header>
+  <div class="goals"><h4>이 장을 읽고 나면</h4><ul>
+    <li>Euler 방법과 semi-implicit Euler의 차이를 안다.</li>
+    <li>값이 터지는 이유와 안정 조건 λ·dt &lt; 2를 설명할 수 있다.</li>
+    <li>낙엽에 부분 스텝을, 먼지에 정확한 해를 쓴 이유를 안다.</li>
+  </ul></div>
+
+  <h3>2.1 변화율로 적힌 법칙</h3>
+  <p>위치 x의 변화율이 속도 v이고, 속도의 변화율이 가속도 a = F/m이다.</p>
+  <div class="eq">d<i>x</i>/d<i>t</i> = <i>v</i> &nbsp;&nbsp;&nbsp;&nbsp; d<i>v</i>/d<i>t</i> = <i>a</i> = <i>F</i> / <i>m</i></div>
+  <p>이런 식을 미분방정식이라 한다. 손으로 풀 수 있는 경우는 드물다. 바람이 위치마다 다르고 낙엽이 벽에 부딪히는 상황은 공식으로 못 푼다. 그래서 컴퓨터는 아주 짧은 시간 dt 동안은 변화율이 거의 일정하다고 보고 조금씩 더해 간다. 이것이 <b>수치 적분</b>이다.</p>
+
+  <h3>2.2 Euler 방법: 지금 기울기로 직진</h3>
+  <div class="eq"><i>x</i><sub>다음</sub> = <i>x</i> + <i>v</i>·d<i>t</i> &nbsp;&nbsp;&nbsp;&nbsp; <i>v</i><sub>다음</sub> = <i>v</i> + <i>a</i>·d<i>t</i></div>
+  <figure>
+    <div class="figbox">
+      <svg class="dg" viewBox="0 0 600 270" role="img" aria-label="곡선은 실제 해이고, 시작점에서 그은 접선을 따라 dt만큼 직진한 점은 실제 곡선보다 아래에 있어 그 차이가 오차다.">
+        <path d="M 60 60 C 200 170, 350 205, 560 222" class="line lec-stroke" stroke-width="2"/>
+        <text x="470" y="200" class="lec-text">실제 해</text>
+        <line x1="60" y1="60" x2="210" y2="178" class="line dash ext-stroke" stroke-width="1.8"/>
+        <circle cx="60" cy="60" r="5" class="fg-fill"/>
+        <text x="72" y="56" class="small">지금 (x, v)</text>
+        <circle cx="210" cy="149" r="5" class="lec-fill"/>
+        <text x="220" y="146" class="small lec-text">실제 다음 값</text>
+        <circle cx="210" cy="178" r="5" class="ext-fill"/>
+        <text x="220" y="190" class="small ext-text">Euler가 구한 값</text>
+        <line x1="204" y1="152" x2="204" y2="175" class="line" stroke-width="1"/>
+        <text x="150" y="168" class="small">오차</text>
+        <text x="100" y="118" class="small ext-text">지금 기울기로 직진</text>
+        <line x1="60" y1="246" x2="210" y2="246" class="line"/>
+        <line x1="60" y1="240" x2="60" y2="252" class="line"/><line x1="210" y1="240" x2="210" y2="252" class="line"/>
+        <text x="135" y="264" text-anchor="middle" class="small">dt</text>
+      </svg>
+    </div>
+    <figcaption>Euler는 지금의 기울기(변화율)로 dt만큼 직진한다. 실제 해는 그 사이에 휘어지므로 오차가 생기고, dt가 작을수록 오차도 작다.</figcaption>
+  </figure>
+
+  <h3>2.3 순서만 바꾼 semi-implicit Euler</h3>
+  <div class="grid2">
+    <div class="card"><h4>Euler</h4><p><i>x</i><sub>다음</sub> = <i>x</i> + <b><i>v</i></b>·d<i>t</i><br><i>v</i><sub>다음</sub> = <i>v</i> + <i>a</i>·d<i>t</i><br><span style="color: var(--muted)">위치를 옛 속도로 옮긴다</span></p></div>
+    <div class="card"><h4>semi-implicit Euler</h4><p><i>v</i><sub>다음</sub> = <i>v</i> + <i>a</i>·d<i>t</i><br><i>x</i><sub>다음</sub> = <i>x</i> + <b><i>v</i><sub>다음</sub></b>·d<i>t</i><br><span style="color: var(--muted)">속도를 먼저 바꾸고 새 속도로 옮긴다</span></p></div>
+  </div>
+  <p>계산량은 같은데 진동이나 궤도 같은 문제에서 에너지가 덜 불어나 훨씬 안정하다. 강의 04 슬라이드도 "Please use this in your simulation"이라며 이 방법을 권하고, 게임 물리 글로 유명한 Fiedler의 "Integration Basics"도 같은 결론이다. 과제 예시에 있는 Velocity Verlet는 가속도가 위치에만 의존한다고 가정하는 방법이라, 속도에 따라 달라지는 공기저항에는 그대로 쓸 수 없다. 이 프로젝트가 semi-implicit Euler를 쓴 이유다.</p>
+
+  <h3>2.4 값이 터지는 이유: λ·dt &lt; 2</h3>
+  <p>공기저항처럼 "움직임을 줄이려는" 힘을 가장 단순하게 쓰면 d<i>v</i>/d<i>t</i> = −λ<i>v</i>다. λ는 얼마나 빨리 멈추는지를 나타내는 값(단위 1/s)이다. Euler로 한 걸음 가면:</p>
+  <div class="eq"><i>v</i><sub>다음</sub> = <i>v</i> − λ<i>v</i>·d<i>t</i> = (1 − λ·d<i>t</i>)·<i>v</i></div>
+  <p>매 걸음 같은 수 (1 − λ·dt)를 곱한다. 이 수의 크기가 1보다 크면 값이 걸음마다 커지면서 부호까지 뒤집힌다. 그래서 줄어들려면 |1 − λ·dt| &lt; 1, 즉 <b>λ·dt &lt; 2</b>여야 한다.</p>
+  <p>낙엽은 1.5 g으로 아주 가볍고 넓어서 공기에 매우 빨리 반응한다. 회전 쪽 λ를 추정하면 약 330 /s다. 실제로 계산해 보면 이렇다.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>걸음</th><th class="num">dt = 1/60 s (λ·dt = 5.5)</th><th class="num">dt = 1/600 s (λ·dt = 0.55)</th><th class="num">정확한 값 e<sup>−λt</sup> (dt = 1/600)</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td class="num">1</td><td class="num">1</td><td class="num">1</td></tr>
+      <tr><td>1</td><td class="num bad">−4.5</td><td class="num">0.45</td><td class="num">0.577</td></tr>
+      <tr><td>2</td><td class="num bad">20.25</td><td class="num">0.203</td><td class="num">0.333</td></tr>
+      <tr><td>3</td><td class="num bad">−91.1</td><td class="num">0.091</td><td class="num">0.192</td></tr>
+      <tr><td>4</td><td class="num bad">410.1</td><td class="num">0.041</td><td class="num">0.111</td></tr>
+    </tbody>
+  </table></div>
+  <p>dt = 1/60이면 원래 0으로 잦아들어야 할 회전이 네 걸음 만에 410배로 폭주한다. dt를 1/600로 줄이면 정확한 값보다 조금 빨리 줄어들긴 해도 안정하다.</p>
+  <div class="box warn"><h4>용어 주의</h4><p>λ·dt &lt; 2는 "안정 조건"이다. 유체 쪽에서 자주 나오는 "CFL 조건"과는 다른 것이고, Bridson의 유체 시뮬레이션 노트는 둘을 섞어 부르지 말라고 따로 경고한다.</p></div>
+
+  <h3>2.5 해법 ①: 부분 스텝 (낙엽)</h3>
+  <p>물리 한 스텝(1/60초)을 10번으로 나눠 1/600초씩 진행한다. 낙엽 160장을 10번씩 계산해도 컴파일된 코드라 0.3 ms면 끝난다.</p>
+  <div class="walk">
+    <span class="label">leaf_physics.py:119 (부분 스텝 하나 안)</span>
+<pre><span class="cm"># ---------------- semi-implicit Euler: 속도 먼저, 그 속도로 위치</span>
+vel[k, 0] += force_x * inv_mass * sub_dt                       <span class="mk">①</span>
+vel[k, 1] += force_y * inv_mass * sub_dt
+omega[k] += torque * inv_inertia * sub_dt                      <span class="mk">②</span>
+omega[k] = min(max(omega[k], -max_omega), max_omega)           <span class="mk">③</span>
+pos[k, 0] += vel[k, 0] * sub_dt                                <span class="mk">④</span>
+pos[k, 1] += vel[k, 1] * sub_dt
+angle[k] += omega[k] * sub_dt</pre>
+    <ol>
+      <li><span class="mk">①</span> 힘 ÷ 질량 = 가속도. 속도에 가속도 × 시간을 더한다. <code>inv_mass</code>는 1/m을 미리 계산해 둔 것(나눗셈보다 곱셈이 빠르다). <code>sub_dt</code> = 1/600초.</li>
+      <li><span class="mk">②</span> 회전도 똑같다: 토크 ÷ 관성모멘트 = 각가속도(7장).</li>
+      <li><span class="mk">③</span> 안전장치: 각속도가 초당 80 rad를 넘지 않게 자른다.</li>
+      <li><span class="mk">④</span> 방금 바꾼 <b>새</b> 속도로 위치와 각도를 옮긴다. 이것이 semi-implicit인 부분이다.</li>
+    </ol>
+  </div>
+
+  <h3>2.6 해법 ②: 식을 정확히 풀기 (먼지)</h3>
+  <p>먼지는 바람 속도 u로 빠르게 다가가는 입자다: d<i>v</i>/d<i>t</i> = (<i>u</i> − <i>v</i>)/τ, τ = 0.05초. 한 스텝 동안 바람 u가 일정하다고 보면 이 식은 손으로 정확히 풀린다.</p>
+  <div class="eq"><i>v</i><sub>다음</sub> = <i>u</i> + (<i>v</i> − <i>u</i>)·<i>e</i><sup>−d<i>t</i>/τ</sup></div>
+  <p><i>e</i><sup>−d<i>t</i>/τ</sup>는 언제나 0과 1 사이라서 어떤 dt에서도 값이 터지지 않는다. 강의 04에서 본 암시적(후진) Euler가 큰 dt에서 안정한 것과 같은 생각이다. "다음 값을 미리 고려해서 풀면 안정하다".</p>
+  <div class="walk">
+    <span class="label">bodies.py:96 (DustParticles.step)</span>
+<pre>blend = 1.0 - math.exp(-dt / config.DUST_RESPONSE_TIME)        <span class="mk">①</span>
+self.vel += (wind_velocity - self.vel) * blend                 <span class="mk">②</span>
+self.pos += self.vel * dt                                      <span class="mk">③</span></pre>
+    <ol>
+      <li><span class="mk">①</span> 1 − e<sup>−dt/τ</sup>: 한 스텝 동안 바람 속도에 얼마나 가까워지는지의 비율(dt = 1/60이면 약 0.28).</li>
+      <li><span class="mk">②</span> 식을 정리하면 v<sub>다음</sub> = v + (u − v)·(1 − e<sup>−dt/τ</sup>)이고, 위의 정확한 해와 같다. 먼지 600개를 배열 한 줄로 동시에 계산한다.</li>
+      <li><span class="mk">③</span> 새 속도로 위치를 옮긴다(semi-implicit).</li>
+    </ol>
+  </div>
+
+  <h3>2.7 미리 보기: midpoint 방법</h3>
+  <p>Euler가 "지금 기울기로 한 걸음"이라면, midpoint 방법은 "반 걸음 가 보고 거기서 잰 기울기로 처음부터 한 걸음"이다(강의 04의 2차 Runge–Kutta). 계산이 두 배지만 오차가 한 차수 작다. 4장에서 공기를 실어 나를 때 쓴다.</p>
+
+  <div class="box sum"><h4>정리</h4><ul>
+    <li>수치 적분 = 변화율을 dt씩 끊어 더하기. dt가 작을수록 정확하다.</li>
+    <li>semi-implicit Euler: 속도 먼저, 새 속도로 위치. 강의와 실무 모두 권장한다.</li>
+    <li>잦아드는 힘에서는 λ·dt &lt; 2여야 안정하다. 낙엽은 λ가 커서 1/60초를 10번 나눈다.</li>
+    <li>식을 정확히 풀 수 있으면(먼지) dt와 상관없이 안정하다.</li>
+  </ul></div>
+  <div class="box q"><h4>생각해 볼 질문</h4><ul>
+    <li>λ = 330 /s, dt = 1/120 s이면 안정할까? (λ·dt = 2.75 → 아니다)</li>
+    <li>Euler에서 dt를 반으로 줄이면 한 구간 전체의 오차는 대략 어떻게 될까? (1차 방법이라 대략 반으로)</li>
+  </ul></div>
+  <nav class="pager"><a href="#loop">← 1장 게임 루프와 시간</a><a href="#field">다음: 3장 벡터장과 돌풍 →</a></nav>
+</article>
+
+<!-- ================================================================== 3 -->
+<article class="chapter" data-view="field" id="field">
+  <header class="ch-head">
+    <span class="ch-num">3장</span>
+    <h2>바람을 함수로: 벡터장과 돌풍</h2>
+    <p class="ch-lede">바람은 "어느 위치에서 어느 방향으로 얼마나 부는가"다. 위치를 넣으면 속도가 나오는 함수로 정의하면, 물체는 바람이 어떻게 계산되는지 몰라도 된다.</p>
+    <div class="chips"><span class="chip lec">수학 04 벡터장 · 중력장 함수</span><span class="chip cod">scene.py · wind_uniform.py · gust.py · obstacles.py</span></div>
+  </header>
+  <div class="goals"><h4>이 장을 읽고 나면</h4><ul>
+    <li>벡터장이 무엇이고 화면의 화살표와 어떻게 연결되는지 안다.</li>
+    <li>두 바람 모델이 같은 "약속"을 지키게 만든 이유를 설명할 수 있다.</li>
+    <li>돌풍이 사인파와 무작위 변화로 어떻게 만들어지는지 안다.</li>
+    <li>장애물이 64 × 64 참/거짓 표로 표현되는 방식을 안다.</li>
+  </ul></div>
+
+  <h3>3.1 벡터장: 모든 위치에 화살표 하나</h3>
+  <p>일기예보의 바람 지도를 떠올리면 된다. 지도 위 모든 점에 화살표가 하나씩 있다. 수학에서는 이런 것을 <b>벡터장</b>이라 하고, 수학 04에서도 예로 "움직이는 유체의 속도와 방향"을 든다. 화면의 파란 화살표는 이 벡터장을 16 × 16 지점에서 뽑아 그린 것이다.</p>
+  <p>수업 실습의 블랙홀 중력장 함수도 벡터장이다. 위치 (x, y)를 받아 그 자리의 힘 벡터를 돌려준다.</p>
+  <div class="grid2">
+    <div class="walk"><span class="label">수학 04 블랙홀 실습</span>
+<pre>def gravitational_field(sources, x, y):
+    fields = [vectors.scale(source.gravity,
+                            (source.x - x, source.y - y))
+              for source in sources]
+    return vectors.add(*fields)</pre></div>
+    <div class="walk"><span class="label">wind_uniform.py:31 (왼쪽 바람)</span>
+<pre>def velocity_at(self, positions):
+    <span class="cm"># (N, 2) 위치 -&gt; (N, 2) 바람 속도</span>
+    velocity = np.zeros_like(positions, dtype=float)
+    velocity[:, 0] = self.gust.speed
+    return velocity</pre></div>
+  </div>
+  <p>왼쪽 바람은 가장 단순한 벡터장이다. 어느 위치든 (돌풍 세기, 0)을 돌려준다. 위치 N개를 한꺼번에 받아(<code>(N, 2)</code> 배열) 한꺼번에 돌려주는데, 먼지 600개의 바람을 한 번에 묻기 위해서다.</p>
+
+  <h3>3.2 두 바람 모델의 공통 약속</h3>
+  <p>오른쪽 바람(격자 바람)은 4~6장에서 만드는 복잡한 계산이다. 그런데 먼지와 낙엽 코드는 바람이 어떻게 계산되는지 몰라도 된다. 두 바람 모델이 똑같이 지키는 약속만 쓰기 때문이다.</p>
+  <div class="walk">
+    <span class="label">scene.py:18</span>
+<pre>class WindModel(Protocol):
+    name: str
+    gust: Gust
+    smoke: np.ndarray                                          <span class="cm"># 화면에 그릴 연기 농도</span>
+
+    def step(self, dt): ...                                    <span class="cm"># 한 스텝 진행</span>
+    def velocity_at(self, positions): ...                      <span class="cm"># 위치들의 바람 속도</span>
+    def is_blocked(self, positions): ...                       <span class="cm"># 그 위치에 바람이 없는지(고체 안)</span></pre>
+  </div>
+  <p><code>Protocol</code>은 파이썬에서 "이런 이름의 기능을 갖고 있을 것"이라는 약속을 적어 두는 방법이다. 이 약속 덕분에 같은 먼지·낙엽 코드를 두 화면에 그대로 쓰고, 두 화면의 차이는 바람 모델에서만 생긴다. 이 설계가 공정한 비교의 바탕이다(9장).</p>
+
+  <h3>3.3 돌풍 만들기</h3>
+  <p>실제 바람은 세기가 계속 출렁인다. 기본 세기에 두 가지 변화를 곱한다.</p>
+  <div class="eq">세기 = 기본 세기 × (1 + Σ 진폭<sub>k</sub>·sin(2π·주파수<sub>k</sub>·<i>t</i> + 위상<sub>k</sub>) + 0.15·무작위값)</div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>사인파</th><th class="num">진폭 (기본 세기 대비)</th><th class="num">주파수</th><th class="num">한 번 출렁이는 시간</th></tr></thead>
+    <tbody>
+      <tr><td>느린 출렁임</td><td class="num">30%</td><td class="num">0.11 Hz</td><td class="num">약 9초</td></tr>
+      <tr><td>중간</td><td class="num">18%</td><td class="num">0.37 Hz</td><td class="num">약 2.7초</td></tr>
+      <tr><td>빠른 떨림</td><td class="num">8%</td><td class="num">0.93 Hz</td><td class="num">약 1.1초</td></tr>
+    </tbody>
+  </table></div>
+  <p>사인파만 쓰면 규칙적인 반복이 눈에 띈다. 그래서 <b>무작위값</b>을 더한다. 그냥 매번 새 난수를 뽑으면 지글지글 떨기만 하므로, "0으로 천천히 돌아가려는 성질 + 조금씩의 무작위 흔들림"을 가진 값(Ornstein–Uhlenbeck 과정)을 쓴다.</p>
+  <div class="walk">
+    <span class="label">gust.py:30 (Gust.step, 주석 줄임)</span>
+<pre>self.time += dt
+decay = math.exp(-dt / config.GUST_NOISE_TAU)                  <span class="mk">①</span>
+spread = math.sqrt(1.0 - decay * decay)                        <span class="mk">②</span>
+self._noise = self._noise * decay + spread * self._rng.standard_normal()
+factor = 1.0 + config.GUST_NOISE_STRENGTH * self._noise
+for (amplitude, frequency), phase in zip(config.GUST_WAVES, self._phases):
+    factor += amplitude * math.sin(2.0 * math.pi * frequency * self.time + phase)
+self.speed = max(0.0, self.base_speed * factor)               <span class="mk">③</span></pre>
+    <ol>
+      <li><span class="mk">①</span> 지난 값에 1보다 작은 수를 곱한다 → 0 쪽으로 천천히 돌아간다(τ = 1.5초).</li>
+      <li><span class="mk">②</span> 정규분포 난수에 곱할 크기. decay와 spread를 이렇게 짝지으면 dt가 바뀌어도 흔들림의 크기(표준편차 1)와 빠르기가 그대로 유지된다. 2장의 "정확한 해" 생각과 같다.</li>
+      <li><span class="mk">③</span> 바람이 거꾸로 불지 않게 0 아래는 자른다.</li>
+    </ol>
+  </div>
+  <p>60초를 돌려 보면 평균 2.88 m/s(기본 3.0), 최소 0.51, 최대 5.22 m/s로 출렁인다. 이 돌풍 객체 하나를 두 화면이 <b>함께</b> 쓴다. 왼쪽은 그 세기로 어디서나 불고, 오른쪽은 그 세기로 왼쪽 끝에서 공기가 들어온다.</p>
+
+  <h3>3.4 장애물: 참/거짓 표</h3>
+  <p>장애물은 64 × 64 칸짜리 참/거짓 표(<code>solid</code>)로 표현한다. 칸의 중심이 장애물 안이면 True다. "벽 하나" 장면의 벽(x 2.0~2.3 m, 높이 2.6 m)은 가로 3칸 × 세로 26칸이 True가 된다. 표가 하나 더 있는데, 고체 칸이 움직이는 속도를 적는 <code>solid_velocity</code>다.</p>
+  <ul>
+    <li><b>정지 장애물</b>: 장면 프리셋(0~3 키) + 마우스로 칠한 칸. 속도 0.</li>
+    <li><b>끄는 장애물</b>(파란 막대): 마우스를 부드럽게 따라가고, 한 스텝에 움직인 거리 ÷ dt가 그 속도다. 이 속도를 덮은 칸들의 <code>solid_velocity</code>에 적는다. 오른쪽 바람은 이 값을 보고 공기를 밀어낸다(5장).</li>
+  </ul>
+  <div class="walk">
+    <span class="label">obstacles.py (Mover.update, 줄임)</span>
+<pre>blend = 1.0 - math.exp(-dt * config.MOVER_FOLLOW_RATE)         <span class="mk">①</span>
+dx, dy = (tx - self.x) * blend, (ty - self.y) * blend
+...                                                            <span class="cm"># 최대 15 m/s로 제한</span>
+self.x += dx
+self.y += dy
+self.vx, self.vy = dx / dt, dy / dt                            <span class="mk">②</span></pre>
+    <ol>
+      <li><span class="mk">①</span> 목표(마우스 위치)까지 남은 거리의 일정 비율만큼만 간다. 마우스가 튀어도 장애물은 부드럽게 따라간다.</li>
+      <li><span class="mk">②</span> 이동 거리 ÷ 시간 = 속도. 이 값이 공기를 미는 데 쓰인다.</li>
+    </ol>
+  </div>
+  <p>왼쪽 바람은 이 표를 무시한다(<code>is_blocked</code>가 늘 False). 그래서 바람이 벽을 통과한다. 낙엽은 양쪽 화면 모두 이 표에 부딪힌다(8장).</p>
+
+  <div class="box sum"><h4>정리</h4><ul>
+    <li>바람 = 위치마다 속도 벡터가 있는 벡터장. 왼쪽은 상수, 오른쪽은 계산된 장.</li>
+    <li>두 바람 모델이 같은 약속(<code>WindModel</code>)을 지켜서 같은 물체 코드로 비교한다.</li>
+    <li>돌풍 = 사인파 3개 + 0으로 돌아가려는 무작위값. 두 화면이 하나를 공유한다.</li>
+    <li>장애물 = 고체 여부 표 + 고체 속도 표. 끄는 장애물의 속도가 공기를 미는 데 쓰인다.</li>
+  </ul></div>
+  <nav class="pager"><a href="#integrate">← 2장 수치 적분</a><a href="#grid">다음: 4장 격자 위의 공기 (1) →</a></nav>
+</article>
+
+<!-- ================================================================== 4 -->
+<article class="chapter" data-view="grid" id="grid">
+  <header class="ch-head">
+    <span class="ch-num">4장</span>
+    <h2>격자 위의 공기 (1): 값을 저장하고 실어 나르기</h2>
+    <p class="ch-lede">공기는 어디에나 있지만 컴퓨터는 유한한 숫자만 저장할 수 있다. 그래서 공간을 칸으로 나누고, 칸마다 속도를 적어 둔 뒤 그 값들을 바람에 실어 옮긴다.</p>
+    <div class="chips"><span class="chip lec">강의 05 편미분 근사</span><span class="chip lec">강의 04 midpoint</span><span class="chip ext">엇갈린 격자 · semi-Lagrangian</span><span class="chip cod">grid_ops.py · kernels.py · wind_grid.py</span></div>
+  </header>
+  <div class="goals"><h4>이 장을 읽고 나면</h4><ul>
+    <li>속도를 칸의 "면"에 저장하는 엇갈린 격자를 이해한다.</li>
+    <li>격자점 사이의 값을 쌍선형 보간으로 구할 수 있다.</li>
+    <li>"거슬러 따라가서 값을 가져오는" 이류 방법과 그것이 안정한 이유를 안다.</li>
+    <li>연기가 번지는 이유(수치 소산)를 안다.</li>
+  </ul></div>
+
+  <h3>4.1 공간을 칸으로 쪼개기</h3>
+  <p>화면 하나(6.4 m × 6.4 m)를 64 × 64 = 4096칸으로 나눈다. 한 칸은 h = 0.1 m 정사각형이다. 칸마다 세 가지를 저장한다: 공기 속도, 압력(5장), 연기 농도(그림용).</p>
+
+  <h3>4.2 속도는 칸의 경계면에: 엇갈린 격자</h3>
+  <p>압력과 연기는 칸 중심에 둔다. 그런데 속도는 일부러 <b>칸의 경계면</b>에 둔다. 가로 속도 u는 칸의 왼쪽·오른쪽 세로 면에, 세로 속도 v는 위·아래 가로 면에 있다. 이런 배치를 <b>엇갈린 격자</b>(MAC grid)라 부른다.</p>
+  <figure>
+      <div class="figbox">
+        <svg class="dg" viewBox="0 0 560 300" role="img" aria-label="엇갈린 격자의 칸 두 개. 압력은 칸 중심, x 방향 속도 u는 세로 면, y 방향 속도 v는 가로 면에 있다. 칸 하나의 발산은 네 면의 속도로, 면 하나의 압력 기울기는 양옆 칸 중심의 압력으로 계산한다.">
+          <defs>
+            <marker id="g-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="lec-fill"/></marker>
+          </defs>
+          <!-- 칸 -->
+          <rect x="110" y="70" width="150" height="150" class="box-ext" fill-opacity="0.9"/>
+          <rect x="260" y="70" width="150" height="150" class="box"/>
+          <text x="185" y="30" text-anchor="middle" class="ext-text title">칸 (i, j): 발산 계산</text>
+          <text x="335" y="30" text-anchor="middle" class="small">칸 (i+1, j)</text>
+          <!-- 압력 -->
+          <circle cx="185" cy="145" r="6" class="fg-fill"/>
+          <text x="185" y="170" text-anchor="middle">p[i, j]</text>
+          <circle cx="335" cy="145" r="6" class="fg-fill"/>
+          <text x="335" y="170" text-anchor="middle">p[i+1, j]</text>
+          <!-- u 화살표 (세로 면) -->
+          <line x1="96" y1="145" x2="124" y2="145" class="line lec-stroke" stroke-width="2" marker-end="url(#g-ah)"/>
+          <text x="104" y="128" text-anchor="middle" class="lec-text">u[i, j]</text>
+          <line x1="246" y1="110" x2="274" y2="110" class="line lec-stroke" stroke-width="2" marker-end="url(#g-ah)"/>
+          <text x="260" y="98" text-anchor="middle" class="lec-text">u[i+1, j]</text>
+          <line x1="396" y1="145" x2="424" y2="145" class="line lec-stroke" stroke-width="2" marker-end="url(#g-ah)"/>
+          <text x="440" y="132" class="lec-text">u[i+2, j]</text>
+          <!-- v 화살표 (가로 면) -->
+          <line x1="185" y1="234" x2="185" y2="206" class="line lec-stroke" stroke-width="2" marker-end="url(#g-ah)"/>
+          <text x="196" y="248" class="lec-text">v[i, j]</text>
+          <line x1="185" y1="84" x2="185" y2="56" class="line lec-stroke" stroke-width="2" marker-end="url(#g-ah)"/>
+          <text x="196" y="88" class="lec-text">v[i, j+1]</text>
+          <!-- 기울기 -->
+          <path d="M 191 145 L 329 145" class="line dash ext-stroke" stroke-width="1.6"/>
+          <text x="335" y="196" text-anchor="middle" class="ext-text">가운데 면의 압력 기울기</text>
+          <text x="335" y="212" text-anchor="middle" class="ext-text">(p[i+1] − p[i]) / h</text>
+          <!-- h -->
+          <line x1="110" y1="270" x2="260" y2="270" class="line"/>
+          <line x1="110" y1="264" x2="110" y2="276" class="line"/>
+          <line x1="260" y1="264" x2="260" y2="276" class="line"/>
+          <text x="185" y="290" text-anchor="middle" class="small">h = 0.1 m</text>
+        </svg>
+      </div>
+      <figcaption>칸 (i, j)의 발산은 네 면의 속도만으로, 면 u[i+1, j]의 압력 기울기는 그 면 양옆 두 칸의 압력만으로 계산된다. 계산에 쓰는 값이 모두 바로 붙어 있어서 "기울기의 발산"(라플라시안)이 이웃 4칸 공식과 정확히 맞아떨어진다.</figcaption>
+    </figure>
+  <p>그래서 배열 모양이 조금 다르다. 칸이 가로 64개면 세로 면은 65줄이므로 u는 (65, 64), v는 (64, 65) 모양이다. 왜 이렇게 할까? 5장에서 "칸에서 빠져나가는 공기 양"(발산)과 "칸 사이 압력 차"(기울기)를 계산하는데, 이 배치에서는 두 계산 모두 <b>바로 붙어 있는 값끼리</b>의 차이가 된다. 칸 중심에 속도를 모두 두면 두 칸 떨어진 값끼리 빼야 해서, 체커보드 무늬처럼 번갈아 튀는 오차를 잡지 못한다. 유체 논문(Fedkiw 등 2001)도 엇갈린 격자가 인공적인 번짐이 적다고 쓴다.</p>
+
+  <h3>4.3 격자 사이의 값: 보간</h3>
+  <p>낙엽은 격자점 위에 딱 맞춰 있지 않다. 격자점 사이 위치의 값은 주변 값을 거리 비율로 섞어서 구한다. 1D에서 a와 b 사이 t 비율(0~1) 위치의 값은 <i>a</i> + <i>t</i>(<i>b</i> − <i>a</i>)다. 2D에서는 가로로 두 번, 세로로 한 번 섞는다(<b>쌍선형 보간</b>).</p>
+  <figure>
+    <div class="figbox">
+      <svg class="dg" viewBox="0 0 520 280" role="img" aria-label="네 꼭짓점 값이 1, 3, 2, 6인 칸에서 가로 0.25, 세로 0.5 위치의 값을 구한다. 아래 변에서 1.5, 위 변에서 3을 먼저 구하고, 그 둘을 세로로 섞어 2.25를 얻는다.">
+        <rect x="120" y="40" width="240" height="200" class="box"/>
+        <circle cx="120" cy="240" r="6" class="fg-fill"/><text x="96" y="262" class="title">1</text>
+        <circle cx="360" cy="240" r="6" class="fg-fill"/><text x="370" y="262" class="title">3</text>
+        <circle cx="120" cy="40" r="6" class="fg-fill"/><text x="96" y="36" class="title">2</text>
+        <circle cx="360" cy="40" r="6" class="fg-fill"/><text x="370" y="36" class="title">6</text>
+        <circle cx="180" cy="240" r="5" class="lec-fill"/><text x="170" y="264" class="lec-text">1.5</text>
+        <circle cx="180" cy="40" r="5" class="lec-fill"/><text x="190" y="32" class="lec-text">3</text>
+        <line x1="180" y1="46" x2="180" y2="234" class="line dash lec-stroke"/>
+        <circle cx="180" cy="140" r="7" class="ext-fill"/><text x="194" y="145" class="title ext-text">2.25</text>
+        <line x1="120" y1="226" x2="180" y2="226" class="line" stroke-width="1"/>
+        <text x="150" y="220" text-anchor="middle" class="small">0.25</text>
+        <line x1="400" y1="40" x2="400" y2="240" class="faint"/>
+        <text x="410" y="145" class="small">세로 0.5</text>
+        <text x="410" y="200" class="small">아래 변: 1 + 0.25·(3−1) = 1.5</text>
+        <text x="410" y="90" class="small">위 변: 2 + 0.25·(6−2) = 3</text>
+      </svg>
+    </div>
+    <figcaption>아래 변에서 가로로 섞어 1.5, 위 변에서 3을 구한 뒤, 그 둘을 세로로 섞는다: 1.5 + 0.5 × (3 − 1.5) = 2.25. 코드는 네 꼭짓점에 가중치를 곱해 한 줄로 더한다: 0.75·0.5·1 + 0.25·0.5·3 + 0.75·0.5·2 + 0.25·0.5·6 = 2.25.</figcaption>
+  </figure>
+  <div class="walk">
+    <span class="label">kernels.py:29 (sample)</span>
+<pre>def sample(field, offset_x, offset_y, x, y, inv_h):
+    nx, ny = field.shape
+    gx = min(max(x * inv_h - offset_x, 0.0), nx - 1.0)          <span class="mk">①</span>
+    gy = min(max(y * inv_h - offset_y, 0.0), ny - 1.0)
+    i = min(int(gx), nx - 2)                                   <span class="mk">②</span>
+    j = min(int(gy), ny - 2)
+    fx = gx - i                                                <span class="mk">③</span>
+    fy = gy - j
+    return ((1.0 - fx) * (1.0 - fy) * field[i, j] + fx * (1.0 - fy) * field[i + 1, j]
+            + (1.0 - fx) * fy * field[i, j + 1] + fx * fy * field[i + 1, j + 1])   <span class="mk">④</span></pre>
+    <ol>
+      <li><span class="mk">①</span> 미터 단위 위치를 "몇 번째 칸인지"로 바꾼다(÷ h). <code>offset</code>은 값이 놓인 자리의 차이다. 예를 들어 u는 (i·h, (j+0.5)·h)에 있으므로 세로로 0.5칸 밀려 있다. 격자 밖이면 가장자리로 자른다.</li>
+      <li><span class="mk">②</span> 왼쪽 아래 꼭짓점의 칸 번호.</li>
+      <li><span class="mk">③</span> 그 꼭짓점에서 얼마나 떨어져 있는지(0~1). 그림의 0.25와 0.5다.</li>
+      <li><span class="mk">④</span> 네 꼭짓점 값에 가중치를 곱해 더한다. 가까운 꼭짓점일수록 가중치가 크고, 네 가중치의 합은 1이다.</li>
+    </ol>
+  </div>
+
+  <h3>4.4 공기 실어 나르기: 이류</h3>
+  <p>바람이 불면 공기는 자기 속도로 흘러가면서 그 안의 연기도, 자기 속도 자체도 옮긴다. 이것을 <b>이류</b>(advection)라 한다. 쉽게 떠오르는 방법은 각 칸의 값을 "속도 × dt만큼 앞으로 밀어 보내기"인데, 도착점이 격자점 사이에 떨어져 다시 나눠 담기가 번거롭고 dt가 크면 값이 터진다.</p>
+  <p>그래서 반대로 묻는다. "지금 이 면에 올 공기는 dt 전에 어디 있었나?" 거꾸로 따라가 출발점을 찾고, 출발점의 값을 보간해 가져온다. 이것이 <b>semi-Lagrangian</b> 이류다. 거꾸로 따라갈 때는 2장의 midpoint 방법을 쓴다.</p>
+  <figure>
+      <div class="figbox">
+        <svg class="dg" viewBox="0 0 600 300" role="img" aria-label="면 x에서 바람을 반 걸음 거슬러 중간점을 찾고, 중간점의 바람으로 x에서 한 걸음 거슬러 출발점을 찾은 뒤, 출발점을 둘러싼 격자 4점의 값을 보간한다.">
+          <defs>
+            <marker id="m-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="fg-fill"/></marker>
+            <marker id="m-ah-lec" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="lec-fill"/></marker>
+            <marker id="m-ah-ext" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ext-fill"/></marker>
+          </defs>
+          <!-- 격자 -->
+          <g class="faint">
+            <line x1="60" y1="40" x2="540" y2="40"/><line x1="60" y1="100" x2="540" y2="100"/><line x1="60" y1="160" x2="540" y2="160"/><line x1="60" y1="220" x2="540" y2="220"/><line x1="60" y1="280" x2="540" y2="280"/>
+            <line x1="60" y1="40" x2="60" y2="280"/><line x1="120" y1="40" x2="120" y2="280"/><line x1="180" y1="40" x2="180" y2="280"/><line x1="240" y1="40" x2="240" y2="280"/><line x1="300" y1="40" x2="300" y2="280"/><line x1="360" y1="40" x2="360" y2="280"/><line x1="420" y1="40" x2="420" y2="280"/><line x1="480" y1="40" x2="480" y2="280"/><line x1="540" y1="40" x2="540" y2="280"/>
+          </g>
+          <!-- 실제 공기 경로 -->
+          <path d="M 60 250 C 200 230, 300 170, 500 70" class="line lec-stroke" stroke-width="2" marker-end="url(#m-ah-lec)"/>
+          <text x="505" y="62" class="lec-text">실제 공기 경로</text>
+          <!-- 보간 4점 -->
+          <rect x="235" y="155" width="10" height="10" class="ext-fill"/>
+          <rect x="295" y="155" width="10" height="10" class="ext-fill"/>
+          <rect x="235" y="215" width="10" height="10" class="ext-fill"/>
+          <rect x="295" y="215" width="10" height="10" class="ext-fill"/>
+          <text x="160" y="250" class="ext-text">주변 4점을 보간</text>
+          <!-- 반 걸음 -->
+          <line x1="416" y1="112" x2="342" y2="150" class="line dash"/>
+          <!-- 한 걸음 (중간점 바람 방향) -->
+          <line x1="416" y1="112" x2="266" y2="187" class="line dash ext-stroke"/>
+          <!-- 바람 화살표 -->
+          <line x1="416" y1="112" x2="460" y2="90" class="line" marker-end="url(#m-ah)"/>
+          <text x="466" y="104" class="small">v(x)</text>
+          <line x1="340" y1="151" x2="384" y2="129" class="line" marker-end="url(#m-ah)"/>
+          <text x="352" y="122" class="small">v(x_mid)</text>
+          <!-- 점 -->
+          <circle cx="416" cy="112" r="6" class="fg-fill"/>
+          <text x="430" y="134" class="title">x</text>
+          <text x="444" y="134" class="small">값을 정할 면</text>
+          <circle cx="340" cy="151" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/>
+          <text x="314" y="182" class="small">x_mid = x − ½dt·v(x)</text>
+          <circle cx="264" cy="188" r="6" class="ext-fill"/>
+          <text x="96" y="206" class="ext-text">출발점 x − dt·v(x_mid)</text>
+        </svg>
+      </div>
+      <figcaption>면 x의 새 값 = dt 전에 그 공기가 있던 출발점의 값. 반 걸음 거슬러 간 중간점의 바람 방향으로 한 걸음 거슬러 가면(주황 점선), 실제 공기 경로(파란 곡선)의 출발점에 가깝게 닿는다. 출발점은 격자점 사이에 있으므로 둘러싼 4점에서 보간한다.</figcaption>
+    </figure>
+  <div class="walk">
+    <span class="label">kernels.py:48 (trace_back)</span>
+<pre>def trace_back(u, v, x, y, dt, inv_h):
+    vx, vy = velocity(u, v, x, y, inv_h)                       <span class="mk">①</span>
+    mid_x = x - 0.5 * dt * vx                                  <span class="mk">②</span>
+    mid_y = y - 0.5 * dt * vy
+    vx, vy = velocity(u, v, mid_x, mid_y, inv_h)               <span class="mk">③</span>
+    return x - dt * vx, y - dt * vy                            <span class="mk">④</span></pre>
+    <ol>
+      <li><span class="mk">①</span> 지금 자리의 바람 속도(보간).</li>
+      <li><span class="mk">②</span> 그 속도로 반 걸음(dt/2) 거슬러 간 중간점.</li>
+      <li><span class="mk">③</span> 중간점에서 다시 바람 속도를 잰다. 실제 경로의 "중간 기울기"다.</li>
+      <li><span class="mk">④</span> 그 속도로 처음 자리에서 한 걸음(dt) 거슬러 간 점이 출발점이다.</li>
+    </ol>
+  </div>
+  <p><code>advect_velocity</code>는 모든 u 면과 v 면에서 이 일을 하고 출발점의 값을 <code>sample</code>로 가져와 새 배열을 만든다. 연기(<code>advect_scalar</code>)도 칸 중심에서 같은 일을 한다. numpy 기준 구현과 결과를 비교해 2.5 × 10<sup>−14</sup> 이내로 같음을 확인했다.</p>
+  <div class="box idea"><h4>왜 터지지 않을까</h4><p>보간은 주변 값의 가중 평균이라 주변 값보다 크거나 작은 값을 만들 수 없다. 그래서 dt가 아무리 커도 새로운 최댓값이 생기지 않는다(Bridson 노트: "unconditionally stable"). 다만 dt가 너무 크면 이상한 결과가 나오므로, 가장 빠른 공기가 한 스텝에 5칸을 넘지 않게 하라고 권한다. 이 프로젝트는 최대 바람 약 18 m/s에서 한 스텝에 0.3 m = 3칸이라 그 안이다.</p></div>
+
+  <h3>4.5 대가: 번짐 (수치 소산)</h3>
+  <p>보간은 평균이라서 매 스텝 조금씩 날카로운 경계를 뭉갠다. 실제 공기에는 없는 점성(끈적임)이 생기는 것과 비슷하다. 연기 띠가 멀리 갈수록 번지고, 장애물 뒤 소용돌이가 금방 약해지는 이유다.</p>
+  <figure>
+    <img class="shot" src="img/wall_smoke.png" alt="연기를 켠 화면. 왼쪽은 가로 연기 띠가 벽을 그대로 통과한다. 오른쪽은 연기 띠가 벽을 타고 위로 휘고, 오른쪽으로 갈수록 띠가 번져 흐려진다." width="1280" height="720" loading="lazy">
+    <figcaption>연기(D 키)를 켠 화면. 왼쪽 띠는 계산이 아니라 그림이라 선명하다. 오른쪽 띠는 벽을 타고 휘면서 실려 가는데, 보간 때문에 오른쪽으로 갈수록 번진다. 소용돌이를 되살리는 "소용돌이 보정"은 다음 단계에서 넣을 예정이다.</figcaption>
+  </figure>
+
+  <div class="box sum"><h4>정리</h4><ul>
+    <li>4096칸 격자. 속도는 면에, 압력과 연기는 칸 중심에(엇갈린 격자).</li>
+    <li>격자 사이 값은 쌍선형 보간으로 구한다.</li>
+    <li>이류는 거꾸로 따라가서 출발점 값을 가져온다(semi-Lagrangian + midpoint). 어떤 dt에도 터지지 않는다.</li>
+    <li>대가로 값이 조금씩 번진다(수치 소산).</li>
+  </ul></div>
+  <nav class="pager"><a href="#field">← 3장 벡터장과 돌풍</a><a href="#project">다음: 5장 발산과 투영 →</a></nav>
+</article>
+
+<!-- ================================================================== 5 -->
+<article class="chapter" data-view="project" id="project">
+  <header class="ch-head">
+    <span class="ch-num">5장</span>
+    <h2>격자 위의 공기 (2): 공기가 눌리지 않게, 발산과 투영</h2>
+    <p class="ch-lede">이류만 하면 어떤 칸에는 공기가 몰리고 어떤 칸은 비는, 현실에서 불가능한 흐름이 생긴다. 이것을 바로잡는 단계가 "투영"이고, 장애물을 돌아가는 바람은 여기서 만들어진다.</p>
+    <div class="chips"><span class="chip lec">수학 04 발산 · 기울기 · 라플라시안</span><span class="chip cod">grid_ops.py · wind_grid.py</span></div>
+  </header>
+  <div class="goals"><h4>이 장을 읽고 나면</h4><ul>
+    <li>발산을 한 칸에서 직접 계산할 수 있다.</li>
+    <li>압력이 하는 일과 투영의 식 ∇²φ = div u를 이해한다.</li>
+    <li>격자 위 라플라시안과 경계 조건(유입, 벽, 출구, 고체)을 안다.</li>
+  </ul></div>
+
+  <h3>5.1 공기는 눌려 줄어들지 않는다</h3>
+  <p>공기는 압축될 수 있지만, 소리보다 훨씬 느린 바람에서는 부피가 거의 변하지 않는다. 그래서 바람을 계산할 때는 "비압축"으로 본다. 각 칸에 들어온 공기만큼 나가야 한다는 뜻이다.</p>
+
+  <h3>5.2 발산: 칸에서 빠져나가는 양</h3>
+  <p>엇갈린 격자에서는 칸 네 면의 속도로 바로 계산된다. 오른쪽·위로 나가는 것은 +, 왼쪽·아래에서 들어오는 것은 −로 센다.</p>
+  <div class="eq">div = ( u<sub>오른쪽</sub> − u<sub>왼쪽</sub> + v<sub>위</sub> − v<sub>아래</sub> ) / <i>h</i></div>
+  <div class="box idea"><h4>직접 계산해 보기</h4>
+    <p>칸 하나의 면 속도가 u<sub>왼쪽</sub> = 3, u<sub>오른쪽</sub> = 2, v<sub>아래</sub> = 0, v<sub>위</sub> = 0.5 m/s, h = 0.1 m라면:</p>
+    <p>div = (2 − 3 + 0.5 − 0) / 0.1 = <b>−5 /s</b></p>
+    <p>음수 = 들어오는 공기가 더 많다. 0.1초마다 칸 부피의 절반만큼 공기가 쌓이는 빠르기다. 실제로는 불가능하므로 고쳐야 한다. 0이면 들어온 만큼 나간다.</p>
+  </div>
+  <p>코드는 한 줄이다. <code>np.diff</code>는 이웃한 값끼리의 차이이므로, u 배열을 가로로 diff하면 각 칸의 (오른쪽 면 − 왼쪽 면)이 나온다.</p>
+<pre>def divergence(faces, h):
+    return sum(np.diff(f, axis=k) for k, f in enumerate(faces)) / h    <span class="cm"># grid_ops.py:76</span></pre>
+  <p>이류를 하고 나면 발산이 꽤 생긴다. "벽 하나" 장면에서 재 보면 투영 전 최대 발산이 평균 30.4 /s다.</p>
+
+  <h3>5.3 압력이 하는 일</h3>
+  <p>현실에서 공기가 한곳에 몰리면 그곳 압력이 올라가 주변으로 밀어내고, 공기가 빠진 곳은 압력이 내려가 주변 공기를 끌어들인다. 계산에서도 똑같이, 속도에서 "어떤 값 φ의 기울기"를 빼서 고친다. φ는 압력 × dt ÷ 공기 밀도라서, 압력이 높은 쪽에서 낮은 쪽으로 미는 효과를 낸다.</p>
+  <div class="eq multi">
+    <span><b>u</b><sub>새</sub> = <b>u</b> − ∇φ &nbsp;&nbsp;&nbsp;(압력이 높은 곳에서 낮은 곳으로 민다)</span>
+    <span>원하는 것: div <b>u</b><sub>새</sub> = 0 &nbsp;⇒&nbsp; div <b>u</b> − div(∇φ) = 0 &nbsp;⇒&nbsp; <b>∇²φ = div u</b></span>
+  </div>
+  <p>div(∇φ), 곧 "기울기의 발산"을 <b>라플라시안</b> ∇²φ라고 부른다(수학 04). 이 식을 풀어 φ를 구하고 속도에서 기울기를 빼는 과정이 <b>투영</b>이다. 이름은 "발산이 없는 흐름들의 모임으로 비춰 내린다"는 뜻이다.</p>
+
+  <h3>5.4 격자 위의 라플라시안</h3>
+  <p>면 하나의 기울기는 양옆 칸 φ의 차이 ÷ h다(엇갈린 격자 덕분에 바로 이웃끼리). 그 기울기들로 다시 칸의 발산을 계산하면:</p>
+  <div class="eq">∇²φ ≈ ( φ<sub>왼</sub> + φ<sub>오</sub> + φ<sub>아래</sub> + φ<sub>위</sub> − 4·φ<sub>가운데</sub> ) / <i>h</i>²</div>
+  <p>칸 하나에 식이 하나씩, 4096개의 연립방정식이 된다. 각 식은 자기와 이웃 4칸만 엮는다. 고체와 닿은 면은 공기가 지나갈 수 없어 속도가 정해져 있으므로, 그 이웃은 식에서 빠지고 4가 3으로 줄어든다.</p>
+  <figure>
+      <div class="figbox">
+        <svg class="dg" viewBox="0 0 640 240" role="img" aria-label="압력 방정식의 한 줄. 공기로 둘러싸인 칸은 자기 계수 4와 이웃 계수 −1 네 개다. 오른쪽이 고체인 칸은 닫힌 면 때문에 자기 계수가 3이 되고 고체 이웃의 계수는 0이다.">
+          <text x="155" y="22" text-anchor="middle" class="title">공기로 둘러싸인 칸</text>
+          <rect x="127" y="87" width="56" height="56" class="box-ext"/>
+          <text x="155" y="121" text-anchor="middle" class="title ext-text">4</text>
+          <rect x="57" y="87" width="56" height="56" class="box"/><text x="85" y="121" text-anchor="middle">−1</text>
+          <rect x="197" y="87" width="56" height="56" class="box"/><text x="225" y="121" text-anchor="middle">−1</text>
+          <rect x="127" y="31" width="56" height="56" class="box"/><text x="155" y="65" text-anchor="middle">−1</text>
+          <rect x="127" y="157" width="56" height="56" class="box"/><text x="155" y="191" text-anchor="middle">−1</text>
+
+          <text x="465" y="22" text-anchor="middle" class="title">오른쪽이 고체인 칸</text>
+          <rect x="437" y="87" width="56" height="56" class="box-ext"/>
+          <text x="465" y="121" text-anchor="middle" class="title ext-text">3</text>
+          <rect x="367" y="87" width="56" height="56" class="box"/><text x="395" y="121" text-anchor="middle">−1</text>
+          <rect x="507" y="87" width="56" height="56" class="solid-cell"/><text x="535" y="114" text-anchor="middle" class="small">고체</text><text x="535" y="130" text-anchor="middle">0</text>
+          <rect x="437" y="31" width="56" height="56" class="box"/><text x="465" y="65" text-anchor="middle">−1</text>
+          <rect x="437" y="157" width="56" height="56" class="box"/><text x="465" y="191" text-anchor="middle">−1</text>
+          <line x1="500" y1="82" x2="500" y2="148" class="line ext-stroke" stroke-width="4"/>
+          <text x="575" y="168" class="small ext-text">닫힌 면</text>
+          <text x="575" y="182" class="small ext-text">(속도 고정)</text>
+        </svg>
+      </div>
+      <figcaption>압력 방정식 A·φ = −h²·발산 의 한 줄(가운데 칸). 가운데 숫자는 그 칸의 열린 면 개수(<code>diag</code>), 이웃의 −1은 열린 면으로 이어진 칸(<code>plus_i</code>, <code>plus_j</code>)이다. 고체와 닿은 면은 속도가 정해져 있어 압력으로 바꿀 수 없으므로 식에서 빠진다.</figcaption>
+    </figure>
+
+  <h3>5.5 경계 조건: 가장자리와 장애물에서 정해 주는 것</h3>
+  <figure>
+    <div class="figbox">
+      <svg class="dg" viewBox="0 0 700 300" role="img" aria-label="계산 영역의 네 가장자리와 장애물에서 정해 주는 조건. 왼쪽은 돌풍 세기로 공기가 들어오고, 위와 아래는 벽이라 수직 속도가 0이고, 오른쪽은 압력 0으로 공기가 자유롭게 나간다. 장애물에 닿은 면의 속도는 장애물 속도다.">
+        <defs>
+          <marker id="b-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="lec-fill"/></marker>
+        </defs>
+        <rect x="190" y="50" width="320" height="200" class="faint" style="fill: var(--lecture-soft); fill-opacity: 0.35"/>
+        <line x1="190" y1="50" x2="510" y2="50" class="line" stroke-width="4"/>
+        <line x1="190" y1="250" x2="510" y2="250" class="line" stroke-width="4"/>
+        <line x1="510" y1="50" x2="510" y2="250" class="line dash" stroke-width="1.6"/>
+        <line x1="190" y1="50" x2="190" y2="250" class="line lec-stroke" stroke-width="1.6"/>
+        <line x1="130" y1="100" x2="186" y2="100" class="line lec-stroke" stroke-width="2" marker-end="url(#b-ah)"/>
+        <line x1="130" y1="150" x2="186" y2="150" class="line lec-stroke" stroke-width="2" marker-end="url(#b-ah)"/>
+        <line x1="130" y1="200" x2="186" y2="200" class="line lec-stroke" stroke-width="2" marker-end="url(#b-ah)"/>
+        <text x="20" y="140" class="title lec-text">유입 (왼쪽)</text>
+        <text x="20" y="158" class="small">u = 돌풍 세기</text>
+        <text x="350" y="36" text-anchor="middle" class="title">벽 (위·아래): 수직 속도 0</text>
+        <text x="350" y="276" text-anchor="middle" class="small">벽을 따라 미끄러지는 흐름은 허용 (마찰 없음)</text>
+        <text x="524" y="140" class="title">출구 (오른쪽)</text>
+        <text x="524" y="158" class="small">바깥 압력 φ = 0</text>
+        <text x="524" y="174" class="small">공기가 자유롭게 나감</text>
+        <rect x="300" y="150" width="40" height="100" class="solid-cell"/>
+        <line x1="300" y1="150" x2="300" y2="250" class="line ext-stroke" stroke-width="3"/>
+        <line x1="340" y1="150" x2="340" y2="250" class="line ext-stroke" stroke-width="3"/>
+        <line x1="300" y1="150" x2="340" y2="150" class="line ext-stroke" stroke-width="3"/>
+        <text x="352" y="196" class="title ext-text">고체에 닿은 면</text>
+        <text x="352" y="214" class="small">속도 = 고체 속도</text>
+        <text x="352" y="230" class="small">(정지 장애물은 0)</text>
+      </svg>
+    </div>
+    <figcaption>네 가장자리와 장애물에서 속도나 압력을 정해 준다. 투영은 나머지 "열린 면"의 속도만 바꾼다.</figcaption>
+  </figure>
+  <ul>
+    <li><b>유입</b>: 왼쪽 끝 면의 u를 돌풍 세기로 고정한다. 풍동처럼 바람이 들어온다.</li>
+    <li><b>벽</b>: 위·아래 끝 면의 v = 0. 공기가 뚫고 나가지 못하지만, 벽을 따라 옆으로 흐르는 것은 막지 않는다.</li>
+    <li><b>출구</b>: 오른쪽 바깥의 φ를 0으로 둔다. 압력이 0인 바깥으로 공기가 자유롭게 빠져나간다.</li>
+    <li><b>고체 면</b>: 장애물에 닿은 면의 속도 = 고체 속도. 정지 장애물이면 0이고, 끄는 장애물이면 그 속도라서 <b>공기를 밀어낸다</b>. 2 m/s로 끌면 바로 앞 공기가 1.73 m/s로 밀려난다(왼쪽 화면은 0).</li>
+  </ul>
+  <p>위아래를 칠한 벽으로 완전히 막으면 왼쪽 공기는 나갈 곳이 없다. 이런 칸은 방정식의 답이 없으므로, 출구와 이어진 칸을 너비 우선 탐색으로 찾아 나머지를 "움직이지 않는 공기"로 처리한다(<code>kernels.connected_to_outflow</code>).</p>
+
+  <h3>5.6 코드 읽기: 투영</h3>
+  <div class="walk">
+    <span class="label">wind_grid.py:164 (_project)</span>
+<pre>divergence = ops.divergence(self.faces, self.h)                      <span class="mk">①</span>
+self.div_before = self._max_divergence(divergence)
+h2 = self.h ** 2
+rhs = -h2 * divergence * self._active                                 <span class="mk">②</span>
+start = self.phi * self._active                                       <span class="mk">③</span>
+self.phi, self.iterations = kernels.solve_pressure(
+    self._diag, self._plus_i, self._plus_j, rhs, start, ...)          <span class="mk">④</span>
+for k in range(self.dim):
+    self.faces[k] -= self._open[k] * ops.face_gradient(self.phi, k, self.h)   <span class="mk">⑤</span>
+self.div_after = self._max_divergence(ops.divergence(self.faces, self.h))     <span class="mk">⑥</span></pre>
+    <ol>
+      <li><span class="mk">①</span> 이류 뒤 각 칸의 발산.</li>
+      <li><span class="mk">②</span> 방정식의 오른쪽. 양변에 −h²를 곱해 계수가 4, −1 같은 정수가 되게 했다. <code>_active</code>는 압력을 계산할 칸(공기 칸)만 1인 표다.</li>
+      <li><span class="mk">③</span> 지난 스텝의 φ에서 출발한다. 바람은 한 스텝 사이에 조금만 바뀌므로 답이 가깝다.</li>
+      <li><span class="mk">④</span> 4096개 연립방정식을 푼다(6장).</li>
+      <li><span class="mk">⑤</span> u ← u − ∇φ. <code>_open</code>은 열린 면만 1인 표라서, 유입·벽·고체처럼 정해진 면은 바뀌지 않는다.</li>
+      <li><span class="mk">⑥</span> 투영 후 남은 발산을 잰다. HUD의 "30 → 0.001"이 이 두 값이다.</li>
+    </ol>
+  </div>
+
+  <h3>5.7 결과</h3>
+  <ul>
+    <li>투영 전 평균 30.4 /s → 투영 후 평균 0.0007 /s(최대 0.0010).</li>
+    <li>장애물이 없으면 격자 바람이 왼쪽 균일 바람과 같아야 하는데, 실제 차이가 최대 1.7 × 10<sup>−5</sup> m/s다.</li>
+    <li>벽 뒤 측정 영역의 평균 바람은 들어오는 바람의 <b>−20%</b>: 벽 뒤에서 공기가 거꾸로 도는 재순환이 생긴다. 왼쪽 화면은 언제나 100%다.</li>
+  </ul>
+  <figure>
+    <img class="shot" src="img/box_smoke.png" alt="떠 있는 상자 장면. 오른쪽 화면에서 연기 띠와 화살표가 상자 위아래로 갈라져 돌아가고, 상자 바로 뒤는 바람이 약하다." width="1280" height="720" loading="lazy">
+    <figcaption>"떠 있는 상자" 장면(2 키). 오른쪽에서 바람과 연기가 상자 위아래로 갈라져 돌아가고 상자 뒤에 바람 그늘이 생긴다. 이 모양은 모두 투영이 만든다.</figcaption>
+  </figure>
+
+  <div class="box sum"><h4>정리</h4><ul>
+    <li>비압축 = 모든 칸의 발산이 0. 발산은 네 면 속도로 바로 계산된다.</li>
+    <li>투영: ∇²φ = div u를 풀고 u ← u − ∇φ. 압력이 몰린 공기를 밀어내는 것과 같다.</li>
+    <li>격자 라플라시안은 "이웃 합 − 개수 × 자기"이고, 고체와 닿은 이웃은 빠진다.</li>
+    <li>유입·벽·출구·고체 면의 조건이 흐름 모양을 정한다. 움직이는 고체는 공기를 밀어낸다.</li>
+  </ul></div>
+  <nav class="pager"><a href="#grid">← 4장 격자 위의 공기 (1)</a><a href="#solver">다음: 6장 압력 방정식 풀기 →</a></nav>
+</article>
+
+<!-- ================================================================== 6 -->
+<article class="chapter" data-view="solver" id="solver">
+  <header class="ch-head">
+    <span class="ch-num">6장</span>
+    <h2>압력 방정식 빨리 풀기</h2>
+    <p class="ch-lede">4096개짜리 연립방정식을 1초에 60번 풀어야 한다. 어떻게 푸느냐에 따라 같은 정확도까지 반복 수가 수십 배 차이 난다.</p>
+    <div class="chips"><span class="chip ext">Jacobi · 켤레 기울기법(CG) · MIC(0) 전처리 · numba</span><span class="chip cod">kernels.py</span></div>
+  </header>
+  <div class="goals"><h4>이 장을 읽고 나면</h4><ul>
+    <li>반복법이 무엇이고 Jacobi가 왜 느린지 숫자로 설명할 수 있다.</li>
+    <li>CG와 전처리가 반복을 줄이는 원리를 직관적으로 안다.</li>
+    <li>언제 반복을 멈추는지, numba가 왜 필요했는지 안다.</li>
+  </ul></div>
+
+  <h3>6.1 반복법: 대충 시작해서 점점 고치기</h3>
+  <p>4096 × 4096 표로 방정식을 세워 고등학교식 소거법으로 풀 수도 있지만, 표의 칸 대부분이 0인데도 1600만 칸을 다뤄야 해서 무겁다. 대신 대충 짐작한 답에서 시작해 조금씩 고쳐 가는 <b>반복법</b>을 쓴다.</p>
+
+  <h3>6.2 Jacobi: 이웃의 평균으로 계속 바꾸기</h3>
+  <p>5장의 식을 각 칸에 대해 정리하면 "내 값 = (이웃 값의 합 + 오른쪽 항) ÷ 이웃 수"다. 모든 칸이 동시에 이 계산을 되풀이하는 것이 Jacobi 방법이다.</p>
+  <div class="box idea"><h4>직접 따라 해 보기 (1D)</h4>
+    <p>한 줄로 놓인 칸 5개, 양 끝 바깥은 0과 10으로 고정, 오른쪽 항은 0. 정답은 0과 10 사이를 고르게 나눈 1.67, 3.33, 5, 6.67, 8.33이다. 모두 0에서 시작해 "양옆 평균"을 되풀이하면:</p>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>반복</th><th class="num">칸 1</th><th class="num">칸 2</th><th class="num">칸 3</th><th class="num">칸 4</th><th class="num">칸 5</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">5</td></tr>
+      <tr><td>2</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">2.5</td><td class="num">5</td></tr>
+      <tr><td>3</td><td class="num">0</td><td class="num">0</td><td class="num">1.25</td><td class="num">2.5</td><td class="num">6.25</td></tr>
+      <tr><td>4</td><td class="num">0</td><td class="num">0.62</td><td class="num">1.25</td><td class="num">3.75</td><td class="num">6.25</td></tr>
+      <tr><td>정답</td><td class="num">1.67</td><td class="num">3.33</td><td class="num">5</td><td class="num">6.67</td><td class="num">8.33</td></tr>
+    </tbody>
+  </table></div>
+  <p>오른쪽 끝의 10이라는 정보가 반복 한 번에 한 칸씩만 퍼진다. 오차가 1% 아래로 내려가는 데 5칸은 29번, 10칸은 101번, 20칸은 370번, 64칸은 <b>3555번</b>이 걸린다. 칸 수의 제곱에 가깝게 늘어난다. 64 × 64 격자도 마찬가지로 느리다. 그래서 게임과 공개된 파이썬 구현들은 보통 20~80번에서 끊고 남은 오차를 감수한다. 이 프로젝트에서 재 보면 Jacobi 40번은 발산을 0.31 /s나 남긴다.</p>
+
+  <h3>6.3 켤레 기울기법(CG): 겹치지 않는 방향으로 내려가기</h3>
+  <p>이 방정식을 푸는 일은 "그릇 모양 함수의 바닥 찾기"와 같다. 경사를 따라 내려가되, 이미 내려간 방향의 성과를 망치지 않는 새 방향만 골라 내려가는 방법이 CG다. 미지수가 n개면 이론상 n번 안에 정확히 도착한다. 위의 5칸 문제는 <b>5번 만에</b> 정답(1.667, 3.333, 5, 6.667, 8.333)이 나온다. 64 × 64 격자에서는 평균 223번이 걸렸다.</p>
+
+  <h3>6.4 전처리(MIC(0)): 찌그러진 그릇 펴기</h3>
+  <p>그릇이 한쪽으로 길쭉하게 찌그러져 있을수록 바닥 찾기가 오래 걸린다(수학적으로는 "조건수가 크다"). 격자가 커질수록 더 찌그러진다. <b>전처리</b>는 원래 문제와 비슷하지만 풀기 쉬운 행렬로 문제를 먼저 둥글게 펴 주는 단계다. 이 프로젝트는 Bridson의 책 『Fluid Simulation for Computer Graphics』 4장의 <b>MIC(0)</b>(수정 불완전 콜레스키)를 구현했다. 행렬을 정확히 두 삼각 행렬로 쪼개면(콜레스키 분해) 너무 비싸서, 원래 0이 아닌 자리만 남기고 근사한 뒤 행의 합이 맞도록 보정한다. 결과적으로 CG의 반복이 <b>223번에서 33번</b>으로 줄었다.</p>
+
+  <h3>6.5 언제 멈추나</h3>
+  <p>반복할 때마다 "남은 값" r = (오른쪽 항) − (지금 답을 넣은 왼쪽 항)을 계산한다. 5장의 식을 따라가 보면 r은 곧 <b>투영 후 남을 발산 × h²</b>다. 그래서 r의 최댓값이 0.001 /s × h² 아래면 멈춘다. 지난 스텝의 답에서 출발하므로 대부분 수십 번 안에 끝난다.</p>
+
+  <div class="walk">
+    <span class="label">kernels.py:170 (solve_pressure의 CG 부분)</span>
+<pre>direction = z.copy()
+rz = np.sum(r * z)
+for iteration in range(1, max_iter + 1):
+    apply_matrix(diag, plus_i, plus_j, direction, work)          <span class="mk">①</span>
+    alpha = rz / np.sum(direction * work)                        <span class="mk">②</span>
+    x += alpha * direction                                       <span class="mk">③</span>
+    r -= alpha * work
+    if np.abs(r).max() &lt;= tolerance:                             <span class="mk">④</span>
+        return x, iteration
+    if use_mic:
+        apply_preconditioner(precon, plus_i, plus_j, r, q, z)    <span class="mk">⑤</span>
+    else:
+        z[:] = r
+    rz_new = np.sum(r * z)
+    direction = z + (rz_new / rz) * direction                    <span class="mk">⑥</span>
+    rz = rz_new</pre>
+    <ol>
+      <li><span class="mk">①</span> work = A × direction. A는 5장의 "4, −1" 계수이고, 각 칸과 이웃 4칸만 계산한다.</li>
+      <li><span class="mk">②</span> 이 방향으로 얼마나 갈지. 그 방향에서 그릇의 가장 낮은 지점까지의 거리다.</li>
+      <li><span class="mk">③</span> 답과 남은 값을 갱신한다.</li>
+      <li><span class="mk">④</span> 남은 값(= 남을 발산)이 충분히 작으면 끝.</li>
+      <li><span class="mk">⑤</span> 전처리: 남은 값을 "펴진 그릇" 기준으로 바꾼다.</li>
+      <li><span class="mk">⑥</span> 다음 방향 = 새 내리막 + 이전 방향을 조금 섞은 것. 이 섞는 비율이 "겹치지 않는 방향"을 만든다.</li>
+    </ol>
+  </div>
+
+  <h3>6.6 방법 비교</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>방법 (벽 하나, 같은 상태에서 2초)</th><th class="num">평균 반복</th><th class="num">투영 후 발산</th><th class="num">한 스텝 시간</th></tr></thead>
+    <tbody>
+      <tr><td><b>MIC(0) 전처리 CG</b> (사용 중)</td><td class="num">33.4번</td><td class="num">0.0007 /s</td><td class="num">3.9 ms</td></tr>
+      <tr><td>CG</td><td class="num">223번</td><td class="num">0.0009 /s</td><td class="num">10.7 ms</td></tr>
+      <tr><td>Jacobi 최대 400번</td><td class="num">400번</td><td class="num">0.059 /s</td><td class="num">6.3 ms</td></tr>
+      <tr><td>Jacobi 40번</td><td class="num">40번</td><td class="num bad">0.31 /s</td><td class="num">2.0 ms</td></tr>
+      <tr><td>(참고) numpy로 짠 CG</td><td class="num">227번</td><td class="num">0.0009 /s</td><td class="num">48 ms</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>6.7 numba: 같은 계산을 12배 빠르게</h3>
+  <p>파이썬은 코드를 한 줄씩 해석하며 실행해서 느리다. numpy는 큰 배열에 한 번 계산할 때는 C만큼 빠르지만, 한 번 부를 때마다 몇 마이크로초의 고정 비용이 든다. 4096칸짜리 작은 배열에 연산을 스텝마다 수천 번 부르니 이 고정 비용이 대부분이 되어 한 스텝에 48 ms(초당 15장)가 걸렸다. <b>numba</b>는 함수를 처음 부를 때 기계어로 번역(컴파일)해 C처럼 빠르게 돌려 준다. 반복문을 numba로 바꾸고 전처리를 붙여 3.9 ms가 됐다. 처음 실행할 때 번역에 약 10초가 걸리고, 결과를 저장해 두어 다음부터는 2초면 뜬다.</p>
+
+  <div class="box warn"><h4>원문마다 다른 말</h4><p>유체 시뮬레이션 자료들은 압력 풀이를 두고 의견이 갈린다. GPU Gems 38장은 Jacobi 40~80번을 권하고, Fedkiw 2001은 전처리 CG 약 20번이면 충분하다고 하고, Stam 2003은 CG가 눈에 띄는 개선이 작다고 한다. 이 프로젝트의 측정은 발산 숫자로는 큰 차이를 보여 준다. 눈으로 보이는 차이는 아직 재지 않았다.</p></div>
+
+  <div class="box sum"><h4>정리</h4><ul>
+    <li>Jacobi는 정보가 반복마다 한 칸씩 퍼져 큰 격자에서 매우 느리다.</li>
+    <li>CG는 겹치지 않는 방향으로 내려가 훨씬 빠르고, 전처리(MIC(0))가 반복을 또 7배 줄인다.</li>
+    <li>남은 값 = 남을 발산이라서 그것으로 멈출 때를 정한다.</li>
+    <li>numba로 반복문을 컴파일해 실시간(60 FPS)을 맞췄다.</li>
+  </ul></div>
+  <nav class="pager"><a href="#project">← 5장 발산과 투영</a><a href="#leaf">다음: 7장 낙엽 →</a></nav>
+</article>
+
+<!-- ================================================================== 7 -->
+<article class="chapter" data-view="leaf" id="leaf">
+  <header class="ch-head">
+    <span class="ch-num">7장</span>
+    <h2>낙엽: 회전하는 판</h2>
+    <p class="ch-lede">먼지는 위치만 있으면 되는 점이지만, 낙엽은 기울기가 있고 돈다. 공기가 판의 어디를 어떻게 미느냐에 따라 밀리기도 하고 돌기도 한다.</p>
+    <div class="chips"><span class="chip lec">강의 07 강체 · 관성모멘트 · 토크</span><span class="chip lec">수학 07 내적 · 수학 08 외적</span><span class="chip cod">bodies.py · leaf_physics.py</span></div>
+  </header>
+  <div class="goals"><h4>이 장을 읽고 나면</h4><ul>
+    <li>강체의 상태(위치, 속도, 각도, 각속도)와 관성모멘트를 안다.</li>
+    <li>판 위 한 점의 속도 v + ω × r을 계산할 수 있다.</li>
+    <li>항력을 내적으로 나눠 계산하고, 외적으로 토크를 구하는 법을 안다.</li>
+  </ul></div>
+
+  <h3>7.1 강체의 상태</h3>
+  <p>강의 07: 강체(모양이 변하지 않는 물체)의 운동은 <b>무게중심의 이동 + 무게중심을 지나는 축에 대한 회전</b>으로 나눠 볼 수 있다. 그래서 낙엽 한 장은 숫자 여섯 개로 표현한다: 중심 위치 (x, y), 중심 속도 (v<sub>x</sub>, v<sub>y</sub>), 각도 θ, 각속도 ω. 2D 옆모습에서 낙엽은 길이 L = 0.16 m의 선분이고, 두 끝점은 중심 ± (L/2)(cos θ, sin θ)다(삼각함수로 각도를 방향 벡터로 바꾸기).</p>
+
+  <h3>7.2 관성모멘트: 회전에서의 질량</h3>
+  <p>같은 힘으로 밀어도 무거운 물체는 덜 빨라지듯, 같은 토크로 돌려도 돌리기 어려운 물체는 덜 빨리 돈다. 그 "돌리기 어려운 정도"가 관성모멘트 I = Σ m r²다. 질량이 회전축에서 멀리 있을수록 크다. 가운데를 축으로 도는 얇은 막대는 I = mL²/12이고, 낙엽(m = 1.5 g, L = 0.16 m)은 I = 3.2 × 10<sup>−6</sup> kg·m²다. 회전에서의 뉴턴 법칙은 F = ma와 같은 꼴이다.</p>
+  <div class="eq">토크 τ = I·α &nbsp;&nbsp;&nbsp; (α = 각가속도 = 각속도가 바뀌는 빠르기)</div>
+
+  <h3>7.3 판 위 한 점의 속도</h3>
+  <p>판이 돌면 끝점은 중심 둘레로 원을 그리며 움직인다. 그 속도는 r에 수직이고 크기는 ω·|r|이다. 여기에 중심의 속도를 더한 것이 끝점의 실제 속도다.</p>
+  <div class="eq"><b>v</b><sub>끝점</sub> = <b>v</b> + ω × <b>r</b> = ( v<sub>x</sub> − ω·r<sub>y</sub>, &nbsp;v<sub>y</sub> + ω·r<sub>x</sub> )</div>
+  <p>코드에서는 <code>point_vx = vel[k, 0] - omega[k] * ry</code>, <code>point_vy = vel[k, 1] + omega[k] * rx</code>가 바로 이 식이다.</p>
+
+  <h3>7.4 공기가 미는 힘: 항력</h3>
+  <p>항력은 물체가 공기 속을 움직일 때, 또는 공기가 물체를 스칠 때 생기는 힘이다. 중요한 것은 <b>상대 바람</b>(바람 속도 − 끝점 속도)이다. 낙엽이 바람과 같은 속도로 날면 상대 바람이 0이라 힘도 0이다.</p>
+  <div class="eq"><i>F</i> = ½ · ρ · <i>C</i> · <i>A</i> · <i>v</i>² &nbsp;&nbsp;&nbsp; (ρ = 공기 밀도 1.2 kg/m³, <i>C</i> = 항력 계수, <i>A</i> = 넓이, <i>v</i> = 상대 바람 빠르기)</div>
+  <p>속도 제곱에 비례하는 이 "이차 항력"이 맞는지는 레이놀즈 수 Re = ρvL/μ로 판단한다. Re는 "관성 대 끈적임"의 비율이고, 1보다 훨씬 작으면 속도에 비례하는 선형 항력, 약 1000보다 크면 이차 항력이 맞다. 낙엽은 Re ≈ 1.2 × 1.26 × 0.16 / (1.8 × 10<sup>−5</sup>) ≈ 13,000이라 이차 항력이다.</p>
+  <p>판은 방향에 따라 공기를 받는 정도가 다르다. 넓은 면으로 맞으면 많이 밀리고(C<sub>n</sub> = 1.2), 판을 따라 스치면 거의 안 밀린다(C<sub>t</sub> = 0.1). 그래서 상대 바람을 두 성분으로 나눈다. 단위벡터와의 <b>내적</b>은 그 방향의 성분이다(수학 07).</p>
+  <div class="eq">판 방향 <b>t</b> = (cos θ, sin θ), &nbsp;판의 법선 <b>n</b> = (−sin θ, cos θ) &nbsp;⇒&nbsp; v<sub>n</sub> = <b>v</b>·<b>n</b>, &nbsp; v<sub>t</sub> = <b>v</b>·<b>t</b></div>
+  <div class="box idea"><h4>직접 계산해 보기</h4>
+    <p>θ = 30°로 기운 낙엽에 상대 바람 (3, 0) m/s가 분다. n = (−0.5, 0.866), t = (0.866, 0.5)이므로 v<sub>n</sub> = 3 × (−0.5) = −1.5, v<sub>t</sub> = 3 × 0.866 = 2.60 m/s.</p>
+    <p>힘의 크기를 ½ρ(A/2) 단위로 비교하면 법선 쪽은 C<sub>n</sub>·v<sub>n</sub>² = 1.2 × 2.25 = 2.7, 접선 쪽은 C<sub>t</sub>·|v|·v<sub>t</sub> = 0.1 × 3 × 2.6 = 0.78. 넓은 면으로 받는 힘이 3.5배 크다.</p>
+  </div>
+  <div class="walk">
+    <span class="label">leaf_physics.py:96 (두 끝점마다, 줄임)</span>
+<pre>for e in range(2):
+    side = 1.0 if e == 0 else -1.0
+    rx = side * half_length * c                                <span class="mk">①</span>
+    ry = side * half_length * s
+    point_vx = vel[k, 0] - omega[k] * ry                       <span class="mk">②</span>
+    point_vy = vel[k, 1] + omega[k] * rx
+    rel_x = wind_ends[k, e, 0] - point_vx                      <span class="mk">③</span>
+    rel_y = wind_ends[k, e, 1] - point_vy
+    ...
+    v_normal = -rel_x * s + rel_y * c                          <span class="mk">④</span>
+    v_tangent = rel_x * c + rel_y * s
+    k_normal = 0.5 * rho * half_area * drag_normal * abs(v_normal)     <span class="mk">⑤</span>
+    k_tangent = 0.5 * rho * half_area * drag_tangent * speed
+    fx = k_normal * v_normal * (-s) + k_tangent * v_tangent * c        <span class="mk">⑥</span>
+    fy = k_normal * v_normal * c + k_tangent * v_tangent * s
+    force_x += fx
+    force_y += fy
+    torque += rx * fy - ry * fx                                <span class="mk">⑦</span></pre>
+    <ol>
+      <li><span class="mk">①</span> 중심에서 끝점까지의 벡터 r. c = cos θ, s = sin θ. 앞 끝(+)과 뒤 끝(−) 두 번 돈다.</li>
+      <li><span class="mk">②</span> 끝점의 속도 v + ω × r (7.3).</li>
+      <li><span class="mk">③</span> 상대 바람. <code>wind_ends</code>는 바람 모델의 <code>velocity_at</code>으로 두 끝점에서 미리 읽어 둔 값이다.</li>
+      <li><span class="mk">④</span> 내적으로 법선 성분과 접선 성분을 나눈다.</li>
+      <li><span class="mk">⑤</span> 끝점 하나가 판 넓이의 절반(<code>half_area</code>)을 맡는다. |v<sub>n</sub>|을 곱해 두면 다음 줄에서 v<sub>n</sub>을 한 번 더 곱해 v<sub>n</sub>² 크기에 방향까지 맞는다.</li>
+      <li><span class="mk">⑥</span> 두 성분의 힘을 다시 x, y로 합친다.</li>
+      <li><span class="mk">⑦</span> 토크 = r × F (7.5).</li>
+    </ol>
+  </div>
+
+  <h3>7.5 토크: 어디를 미느냐</h3>
+  <p>문을 열 때 경첩 가까이를 밀면 잘 안 열리고 손잡이를 밀면 잘 열린다. 회전을 일으키는 힘의 효과인 토크는 "중심에서 힘이 작용한 점까지의 벡터 r"과 힘 F의 <b>외적</b>이다(수학 08, 강의 07). 2D에서는 숫자 하나다.</p>
+  <div class="eq">τ = <b>r</b> × <b>F</b> = r<sub>x</sub>·F<sub>y</sub> − r<sub>y</sub>·F<sub>x</sub> &nbsp;&nbsp;&nbsp; (양수면 반시계, 음수면 시계 방향)</div>
+  <figure>
+      <div class="figbox">
+        <svg class="dg" viewBox="0 0 600 300" role="img" aria-label="기울어진 낙엽 판. 위쪽 끝은 바람이 빠르고 아래쪽 끝은 느려서, 판에 수직인 힘이 위쪽 끝에서 더 크다. 두 끝점의 토크가 상쇄되지 않아 판이 시계 방향으로 돈다.">
+          <defs>
+            <marker id="r-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="fg-fill"/></marker>
+            <marker id="r-ah-lec" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="lec-fill"/></marker>
+            <marker id="r-ah-ext" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ext-fill"/></marker>
+          </defs>
+          <!-- 판 -->
+          <line x1="160" y1="200" x2="400" y2="110" stroke-width="7" stroke-linecap="round" class="line" style="stroke: var(--extend); opacity: 0.55"/>
+          <circle cx="280" cy="155" r="5" class="fg-fill"/>
+          <text x="196" y="146" class="small">질량 중심</text>
+          <!-- t, n -->
+          <line x1="280" y1="155" x2="326" y2="138" class="line" marker-end="url(#r-ah)"/>
+          <text x="330" y="146" class="title">t</text>
+          <line x1="280" y1="155" x2="263" y2="110" class="line" marker-end="url(#r-ah)"/>
+          <text x="248" y="106" class="title">n</text>
+          <!-- r+ -->
+          <text x="352" y="118" class="small">r₊</text>
+          <!-- 바람 -->
+          <line x1="306" y1="110" x2="390" y2="110" class="line lec-stroke" stroke-width="2" marker-end="url(#r-ah-lec)"/>
+          <text x="300" y="98" class="lec-text">바람 빠름</text>
+          <line x1="110" y1="200" x2="150" y2="200" class="line lec-stroke" stroke-width="2" marker-end="url(#r-ah-lec)"/>
+          <text x="70" y="190" class="lec-text">바람 느림</text>
+          <!-- 힘 -->
+          <line x1="400" y1="110" x2="425" y2="176" class="line ext-stroke" stroke-width="2.2" marker-end="url(#r-ah-ext)"/>
+          <text x="432" y="170" class="ext-text">F₊ (큼)</text>
+          <line x1="160" y1="200" x2="171" y2="231" class="line ext-stroke" stroke-width="2.2" marker-end="url(#r-ah-ext)"/>
+          <text x="180" y="244" class="ext-text">F₋ (작음)</text>
+          <!-- 토크 -->
+          <path d="M 334 182 A 60 60 0 0 1 226 184" class="line" stroke-width="1.6" marker-end="url(#r-ah)"/>
+          <text x="268" y="236" class="small">회전 방향</text>
+          <text x="440" y="236" class="title">τ = r₊ × F₊ + r₋ × F₋</text>
+          <text x="440" y="254" class="small">→ 시계 방향으로 돈다</text>
+          <!-- 끝점 -->
+          <circle cx="400" cy="110" r="4" class="ext-fill"/>
+          <circle cx="160" cy="200" r="4" class="ext-fill"/>
+          <text x="404" y="98" class="small">끝점 +L/2</text>
+          <text x="114" y="224" class="small">끝점 −L/2</text>
+        </svg>
+      </div>
+      <figcaption>판 방향 t, 법선 n. 두 끝점에서 따로 바람을 읽어 판에 수직인 힘을 계산한다. 바람이 고르면 F₊ = F₋이라 두 토크가 상쇄되고, 장애물 뒤처럼 고르지 않으면 남은 토크로 판이 돈다. 그래서 회전은 오른쪽(격자) 화면에서만 생긴다.</figcaption>
+    </figure>
+  <p>두 끝점의 r은 서로 반대(r<sub>+</sub> = −r<sub>−</sub>)라서, 두 끝점의 힘이 같으면 토크가 정확히 상쇄된다. 균일한 바람에서는 낙엽이 돌지 않고, 바람이 위치마다 다른 곳(장애물 뒤)에서만 돈다. 실제로 공중에 떠 있는 낙엽의 평균 회전 빠르기는 왼쪽 0.12 rad/s, 오른쪽 <b>0.81 rad/s</b>로 7배 가까이 차이 났다.</p>
+
+  <h3>7.6 검증: 종단속도</h3>
+  <p>바람이 없는 곳에서 수평으로 놓은 낙엽을 떨어뜨리면, 떨어질수록 공기저항이 커지다가 중력과 같아지는 속도에서 더 이상 빨라지지 않는다. 이것이 종단속도다(강의 05의 "해석해와 시뮬레이션 비교").</p>
+  <div class="eq"><i>mg</i> = ½ρ<i>C</i><sub>n</sub><i>A</i><i>v</i><sub>t</sub>² &nbsp;⇒&nbsp; <i>v</i><sub>t</sub> = √(2<i>mg</i> / (ρ<i>C</i><sub>n</sub><i>A</i>)) = √(2 × 0.0015 × 9.81 / (1.2 × 1.2 × 0.0128)) ≈ <b>1.264 m/s</b></div>
+  <p>시뮬레이션도 두 화면 모두 1.264 m/s에 수렴했다. 25° 기운 낙엽은 판을 따라 미끄러지며 (−1.89, −2.21) m/s로 떨어지는데, 법선과 접선의 항력 계수가 달라서 생기는 "활공"이다.</p>
+  <div class="box warn"><h4>이 모델의 한계</h4><p>두 끝점 모델은 바람이 고르면 토크가 0이라, 고요한 공기에서 떨어지는 낙엽은 팔랑거리지 않는다. 실제 팔랑거림에는 판 위에서 압력이 실리는 중심이 움직이는 더 복잡한 모델이 필요하다. 또 낙엽은 공기를 밀지 않는다(9장).</p></div>
+
+  <div class="box sum"><h4>정리</h4><ul>
+    <li>낙엽 = 위치·속도·각도·각속도. 관성모멘트 mL²/12.</li>
+    <li>끝점 속도 v + ω × r, 상대 바람을 내적으로 법선·접선으로 나눠 다른 계수로 항력.</li>
+    <li>토크 = r × F. 바람이 고르지 않을 때만 남아서 낙엽을 돌린다.</li>
+    <li>적분은 2장의 semi-implicit Euler를 1/600초씩 10번.</li>
+  </ul></div>
+  <nav class="pager"><a href="#solver">← 6장 압력 방정식</a><a href="#collision">다음: 8장 부딪힘 →</a></nav>
+</article>
+
+<!-- ================================================================== 8 -->
+<article class="chapter" data-view="collision" id="collision">
+  <header class="ch-head">
+    <span class="ch-num">8장</span>
+    <h2>부딪힘: 충돌 판정과 충격량</h2>
+    <p class="ch-lede">낙엽이 벽이나 땅에 닿으면 두 가지를 해야 한다. 겹친 만큼 빼내고, 튕기거나 미끄러지게 속도를 바꾼다. 끝으로 부딪히면 회전도 바뀐다.</p>
+    <div class="chips"><span class="chip lec">강의 06 충돌 판정 · AABB</span><span class="chip lec">강의 07 충격량 충돌 반응</span><span class="chip ext">토크·마찰 포함 충격량</span><span class="chip cod">leaf_physics.py</span></div>
+  </header>
+  <div class="goals"><h4>이 장을 읽고 나면</h4><ul>
+    <li>점이 고체 안인지 판정하고 밀어낼 방향을 정하는 법을 안다.</li>
+    <li>충격량과 반발계수의 뜻을 알고, 회전을 포함한 충격량 식을 직접 유도할 수 있다.</li>
+    <li>마찰을 충격량으로 넣는 법을 안다.</li>
+  </ul></div>
+
+  <h3>8.1 판정: 점이 고체 칸 안인가</h3>
+  <p>낙엽의 두 끝점마다 칸 번호를 구한다: i = ⌊x / h⌋, j = ⌊y / h⌋. 그 칸이 <code>solid</code> 표에서 True면 고체 안이다. y &lt; 0이면 땅 아래다. 고체 칸 하나하나는 크기 h인 <b>AABB</b>(축에 나란한 상자, 강의 06)라서, 장애물이 몇 개든 점 하나당 표를 한 번 보면 끝난다.</p>
+
+  <h3>8.2 어디로 밀어낼까</h3>
+  <p>고체 칸 안에 들어간 점은, 그 칸의 네 면 중 <b>바깥이 비어 있는 면</b> 가운데 가장 가까운 면 쪽으로 밀어낸다. 그 면의 바깥 방향이 법선 n이고, 면까지의 거리가 겹친 깊이다. 사방이 고체로 막혀 있으면(장애물을 낙엽 위에 덮었을 때) 위로 민다.</p>
+  <figure>
+      <div class="figbox">
+        <svg class="dg" viewBox="0 0 600 270" role="img" aria-label="낙엽의 오른쪽 끝점이 고체 칸에 들어갔다. 비어 있는 왼쪽 면이 가장 가까우므로 법선은 왼쪽이고, 그 방향으로 충격량을 준다. 끝점이 중심보다 아래에 있어 r 곱하기 n 때문에 판이 시계 방향으로도 돈다.">
+          <defs>
+            <marker id="c-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="fg-fill"/></marker>
+            <marker id="c-ah-ext" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ext-fill"/></marker>
+          </defs>
+          <!-- 고체 칸 -->
+          <rect x="350" y="40" width="60" height="60" class="solid-cell"/>
+          <rect x="350" y="100" width="60" height="60" class="solid-cell"/>
+          <rect x="350" y="160" width="60" height="60" class="solid-cell"/>
+          <rect x="410" y="40" width="60" height="60" class="solid-cell"/>
+          <rect x="410" y="100" width="60" height="60" class="solid-cell"/>
+          <rect x="410" y="160" width="60" height="60" class="solid-cell"/>
+          <rect x="290" y="100" width="60" height="60" class="faint"/>
+          <text x="320" y="92" text-anchor="middle" class="small">빈 이웃</text>
+          <text x="440" y="236" text-anchor="middle" class="small">고체 칸 (각각 AABB)</text>
+          <line x1="350" y1="96" x2="350" y2="164" class="line ext-stroke" stroke-width="3"/>
+          <text x="352" y="180" class="small ext-text">가장 가까운</text>
+          <text x="352" y="194" class="small ext-text">빈 면</text>
+          <!-- 낙엽 -->
+          <line x1="230" y1="112" x2="362" y2="142" stroke-width="7" stroke-linecap="round" class="line" style="stroke: var(--extend); opacity: 0.55"/>
+          <circle cx="296" cy="127" r="5" class="fg-fill"/>
+          <text x="248" y="98" class="small">중심</text>
+          <circle cx="362" cy="142" r="4.5" class="ext-fill"/>
+          <text x="368" y="136" class="small">접촉점</text>
+          <!-- r -->
+          <line x1="296" y1="127" x2="356" y2="140.5" class="line dash"/>
+          <text x="322" y="120" class="title">r</text>
+          <!-- n, 충격량 -->
+          <line x1="370" y1="62" x2="320" y2="62" class="line" marker-end="url(#c-ah)"/>
+          <text x="300" y="56" class="title">n</text>
+          <line x1="358" y1="156" x2="292" y2="156" class="line ext-stroke" stroke-width="2.2" marker-end="url(#c-ah-ext)"/>
+          <text x="200" y="160" class="ext-text">충격량 j·n</text>
+          <!-- 결과 -->
+          <text x="24" y="214" class="title">결과</text>
+          <text x="24" y="234">Δv = j·n / m &nbsp;(왼쪽으로 튕김)</text>
+          <text x="24" y="254">Δω = (r × n)·j / I &nbsp;(끝점이 중심보다 아래 → 시계 방향)</text>
+        </svg>
+      </div>
+      <figcaption>끝점이 고체 칸에 들어가면 ① 비어 있는 면 중 가장 가까운 면으로 법선 n을 정하고 ② 겹친 깊이만큼 판 전체를 밀어낸 뒤 ③ 접촉점이 n의 반대쪽으로 들어가고 있으면 충격량 j를 준다. r × n이 0이 아니면 같은 충격량이 회전도 바꾼다.</figcaption>
+    </figure>
+  <div class="box warn"><h4>실제로 있었던 버그</h4><p>처음에는 "땅 아래인가"를 먼저 검사했다. 땅에 누운 낙엽은 중력 때문에 끝점이 땅보다 아주 살짝 아래에 있는데, 땅 검사에서 바로 끝나 옆의 장애물 칸을 보지 않았다. 바람에 밀려 땅 위를 미끄러지던 낙엽이 장애물 밑동으로 파고들었다(고체 안에 박힌 끝점 최대 55개). 고체 칸을 먼저 검사하도록 순서를 바꿔 0개가 됐다.</p></div>
+
+  <h3>8.3 충격량: 아주 짧은 순간의 큰 힘</h3>
+  <p>부딪힘은 아주 짧은 시간에 큰 힘이 작용하는 일이다. 그 힘 × 시간을 <b>충격량</b> j라 하고, 충격량만큼 운동량(m·v)이 바뀐다. 그래서 충돌은 "속도를 순간적으로 바꾸는 것"으로 계산한다. 얼마나 튕기는지는 <b>반발계수</b> e가 정한다. 부딪힌 뒤 떨어지는 빠르기 = e × 부딪히기 전 다가오는 빠르기. e = 1이면 완전히 튕기고, 0이면 붙는다. 낙엽은 e = 0.2다.</p>
+  <p>강의 07은 회전을 무시한 경우를 다뤘다. 벽은 움직이지 않는다고(질량 무한대) 보면 j = −(1 + e)·m·v<sub>n</sub>이다(v<sub>n</sub> = 벽 쪽으로의 속도, 다가오면 음수). 그런데 낙엽은 <b>끝점</b>으로 부딪히므로 회전도 바뀐다. 한 단계씩 유도해 보자.</p>
+  <div class="eq multi">
+    <span>① 법선 n 방향으로 충격량 j를 주면: &nbsp; Δ<b>v</b> = (j / m)·<b>n</b>, &nbsp;&nbsp; Δω = (<b>r</b> × <b>n</b>)·j / I</span>
+    <span>② 그러면 접촉점의 n 방향 속도는: &nbsp; Δv<sub>n</sub> = j / m + (<b>r</b> × <b>n</b>)²·j / I</span>
+    <span>③ 원하는 것: 부딪힌 뒤 v<sub>n</sub>′ = −e·v<sub>n</sub> &nbsp;⇒&nbsp; v<sub>n</sub> + j·(1/m + (<b>r</b> × <b>n</b>)²/I) = −e·v<sub>n</sub></span>
+    <span>④ 정리하면: &nbsp; <b>j = −(1 + e)·v<sub>n</sub> / (1/m + (r × n)²/I)</b></span>
+  </div>
+  <p>분모의 (r × n)²/I 항이 회전의 몫이다. 판의 끝을 비스듬히 맞으면 r × n이 커서 분모가 커지고, 그만큼 덜 튕기는 대신 돈다. 비스듬히 떨어진 낙엽이 땅에 닿으면 돌면서 눕는 이유다. 끄는 장애물에 맞을 때는 v<sub>n</sub>을 장애물 속도에 대한 상대 속도로 계산해서, 움직이는 장애물이 낙엽을 쳐 낸다.</p>
+
+  <h3>8.4 마찰</h3>
+  <p>강의 07은 마찰이 없다고 가정했다. 이 프로젝트는 마찰을 더했다. 접선 방향(면을 따라 미끄러지는 방향)으로 같은 방식의 충격량을 계산해 미끄러짐을 멈추려 하되, 그 크기가 μ × j(μ = 0.6)를 넘지 못하게 한다(쿨롱 마찰). 왼쪽 화면에서 바람이 낙엽을 벽에 계속 눌러 주면 이 마찰 덕분에 낙엽이 벽에 붙어 있다.</p>
+
+  <div class="walk">
+    <span class="label">leaf_physics.py:140 (끝점이 고체 안일 때)</span>
+<pre>pos[k, 0] += nx * depth                                        <span class="mk">①</span>
+pos[k, 1] += ny * depth
+rel_x = vel[k, 0] - omega[k] * ry - wall_vx                    <span class="mk">②</span>
+rel_y = vel[k, 1] + omega[k] * rx - wall_vy
+v_in = rel_x * nx + rel_y * ny                                 <span class="mk">③</span>
+if v_in &gt;= 0.0:
+    continue
+r_cross_n = rx * ny - ry * nx                                  <span class="mk">④</span>
+impulse = -(1.0 + restitution) * v_in / (inv_mass + r_cross_n ** 2 * inv_inertia)
+vel[k, 0] += impulse * nx * inv_mass                           <span class="mk">⑤</span>
+vel[k, 1] += impulse * ny * inv_mass
+omega[k] += r_cross_n * impulse * inv_inertia
+<span class="cm"># 이어서 마찰: 접선 방향으로 같은 계산, 크기는 friction * impulse 까지</span></pre>
+    <ol>
+      <li><span class="mk">①</span> 겹친 깊이만큼 판 전체를 법선 방향으로 옮긴다.</li>
+      <li><span class="mk">②</span> 접촉점의 속도(v + ω × r)에서 벽의 속도를 뺀 상대 속도.</li>
+      <li><span class="mk">③</span> 내적으로 법선 성분을 구한다. 0 이상이면 이미 멀어지는 중이라 충격량이 필요 없다.</li>
+      <li><span class="mk">④</span> r × n과 8.3의 식 그대로의 충격량.</li>
+      <li><span class="mk">⑤</span> 속도와 각속도를 함께 바꾼다.</li>
+    </ol>
+  </div>
+
+  <div class="box sum"><h4>정리</h4><ul>
+    <li>판정: 끝점 → 칸 번호 → 고체 표. 고체 칸 = AABB. 고체를 땅보다 먼저 본다.</li>
+    <li>밀어낼 방향: 비어 있는 면 중 가장 가까운 면.</li>
+    <li>충격량 j = −(1 + e)·v<sub>n</sub> / (1/m + (r × n)²/I): 강의 식에 회전 항을 더한 것.</li>
+    <li>마찰은 μ·j까지 제한한 접선 충격량.</li>
+  </ul></div>
+  <nav class="pager"><a href="#leaf">← 7장 낙엽</a><a href="#compare">다음: 9장 비교와 검증 →</a></nav>
+</article>
+
+<!-- ================================================================== 9 -->
+<article class="chapter" data-view="compare" id="compare">
+  <header class="ch-head">
+    <span class="ch-num">9장</span>
+    <h2>두 화면을 공정하게 비교하고 검증하기</h2>
+    <p class="ch-lede">좋은 비교는 하나만 다르게 하고 나머지를 모두 같게 하는 것이다. 이 장은 두 화면을 어떻게 같은 조건으로 만들었는지, 무엇을 재서 어떤 결과가 나왔는지, 무엇이 아직 남았는지를 정리한다.</p>
+    <div class="chips"><span class="chip cod">scene.py · main.py · render.py</span></div>
+  </header>
+
+  <h3>9.1 같게 만든 것</h3>
+  <ul>
+    <li><b>같은 돌풍</b>: <code>Gust</code> 객체 하나를 두 바람 모델이 함께 쓴다.</li>
+    <li><b>같은 장애물</b>: <code>Obstacles</code> 객체 하나를 두 화면이 함께 쓴다. 마우스로 어느 화면에서 끌어도 양쪽에 같이 반영된다.</li>
+    <li><b>같은 물체</b>: 먼지는 같은 난수 시드로 만들고, 낙엽은 같은 뿌리기 값을 두 화면에 넣는다.</li>
+    <li><b>같은 시간</b>: 같은 dt, 같은 순서(1장).</li>
+  </ul>
+  <p>그래서 차이는 바람 모델 하나에서만 생긴다. 실제로 오른쪽에도 균일 바람을 넣고 돌려 보면 두 화면의 먼지 위치가 완전히 같다.</p>
+
+  <h3>9.2 잰 것과 결과</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>측정</th><th>왼쪽 (균일)</th><th>오른쪽 (격자)</th><th>무엇을 보여 주나</th></tr></thead>
+    <tbody>
+      <tr><td>벽 뒤 풍속 비율 (측정 영역 64점 평균 ÷ 들어오는 바람)</td><td>100%</td><td>−20%</td><td>바람 그늘과 재순환</td></tr>
+      <tr><td>공중 낙엽 평균 회전</td><td>0.12 rad/s</td><td>0.81 rad/s</td><td>고르지 않은 바람이 만드는 토크</td></tr>
+      <tr><td>벽 앞에 멈춘 낙엽 (20초)</td><td>29장</td><td>1장</td><td>공기가 벽을 타고 넘으며 낙엽도 넘김</td></tr>
+      <tr><td>끄는 장애물(2 m/s) 바로 앞 공기</td><td>0 m/s</td><td>1.73 m/s</td><td>장애물이 공기를 미는가</td></tr>
+      <tr><td>투영 후 최대 발산</td><td>-</td><td>0.0007 /s</td><td>비압축 조건을 지키는가</td></tr>
+      <tr><td>종단속도 (이론 1.264 m/s)</td><td>1.264</td><td>1.264</td><td>낙엽 물리가 맞는가</td></tr>
+      <tr><td>한 프레임 (물리 + 그리기)</td><td colspan="2">약 11 ms (60 FPS)</td><td>실시간인가</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>9.3 상호작용의 네 방향</h3>
+  <p>"바람과 물체의 상호작용"을 화살표로 나누면 무엇을 했고 무엇을 안 했는지 분명해진다.</p>
+  <figure>
+    <div class="figbox">
+      <svg class="dg" viewBox="0 0 760 300" role="img" aria-label="고체, 공기, 물체 사이의 네 화살표. 고체에서 공기로(구현), 공기에서 물체로(구현), 물체에서 공기로(없음, 낙엽이 너무 작음), 공기에서 고체로(경첩 판, 4일차 예정).">
+        <defs>
+          <marker id="w-ah-code" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="code-fill"/></marker>
+          <marker id="w-ah-ext" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ext-fill"/></marker>
+          <marker id="w-ah-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="muted-fill"/></marker>
+        </defs>
+        <rect x="40" y="110" width="160" height="80" rx="10" class="box"/>
+        <text x="120" y="142" text-anchor="middle" class="title">고체</text>
+        <text x="120" y="162" text-anchor="middle" class="small">끄는 장애물</text>
+        <text x="120" y="178" text-anchor="middle" class="small">경첩 판 (4일차)</text>
+
+        <rect x="300" y="110" width="160" height="80" rx="10" class="box-lec"/>
+        <text x="380" y="142" text-anchor="middle" class="title">공기 (격자)</text>
+        <text x="380" y="162" text-anchor="middle" class="small">면 속도 · 압력</text>
+
+        <rect x="560" y="110" width="160" height="80" rx="10" class="box"/>
+        <text x="640" y="142" text-anchor="middle" class="title">물체</text>
+        <text x="640" y="162" text-anchor="middle" class="small">낙엽 · 먼지</text>
+
+        <line x1="200" y1="128" x2="297" y2="128" class="line code-stroke" stroke-width="2.2" marker-end="url(#w-ah-code)"/>
+        <text x="250" y="76" text-anchor="middle" class="title code-text">① 고체 → 공기</text>
+        <text x="250" y="94" text-anchor="middle" class="small">고체 속도를 닿은 면에</text>
+
+        <line x1="460" y1="128" x2="557" y2="128" class="line code-stroke" stroke-width="2.2" marker-end="url(#w-ah-code)"/>
+        <text x="510" y="76" text-anchor="middle" class="title code-text">② 공기 → 물체</text>
+        <text x="510" y="94" text-anchor="middle" class="small">끝점 바람으로 항력</text>
+
+        <line x1="557" y1="174" x2="463" y2="174" class="line dash" style="stroke: var(--muted)" stroke-width="1.6" marker-end="url(#w-ah-muted)"/>
+        <text x="510" y="216" text-anchor="middle" class="title" style="fill: var(--muted)">③ 물체 → 공기</text>
+        <text x="510" y="234" text-anchor="middle" class="small">없음: 낙엽은 격자보다 작음</text>
+
+        <line x1="297" y1="174" x2="203" y2="174" class="line dash ext-stroke" stroke-width="2" marker-end="url(#w-ah-ext)"/>
+        <text x="250" y="216" text-anchor="middle" class="title ext-text">④ 공기 → 고체</text>
+        <text x="250" y="234" text-anchor="middle" class="small">판 앞뒤 압력 차로 토크</text>
+
+        <line x1="40" y1="276" x2="70" y2="276" class="line code-stroke" stroke-width="2.2"/>
+        <text x="78" y="280" class="small">구현됨</text>
+        <line x1="150" y1="276" x2="180" y2="276" class="line dash ext-stroke" stroke-width="2"/>
+        <text x="188" y="280" class="small">4일차 예정</text>
+        <line x1="280" y1="276" x2="310" y2="276" class="line dash" style="stroke: var(--muted)" stroke-width="1.6"/>
+        <text x="318" y="280" class="small">하지 않음 (한계)</text>
+      </svg>
+    </div>
+    <figcaption>①과 ②는 지금 동작한다. 경첩 판(4일차)은 ①과 ④를 함께 써서 완전한 양방향이 된다. ③은 낙엽이 격자에 표현되기엔 너무 작아서 하지 않는다.</figcaption>
+  </figure>
+  <p>낙엽이 공기를 밀지 않는 이유는 크기다. 낙엽은 길이 1.6칸에 두께가 한 칸보다 훨씬 얇아서, 0.1 m 격자 위에 고체로 찍을 수가 없다. 유체 논문들도 물체가 두 칸보다 얇으면 격자에 제대로 표현되지 않는다고 쓴다.</p>
+
+  <h3>9.4 남은 한계</h3>
+  <ul>
+    <li><b>번짐</b>: 보간 때문에 연기와 소용돌이가 실제보다 빨리 흐려진다(4.5). 다음 단계에서 "소용돌이 보정"을 넣는다.</li>
+    <li><b>얇은 벽</b>: 거꾸로 따라간 경로가 얇은 벽을 넘어가면 반대편 값이 섞일 수 있다. 경로를 벽에서 자르는 처리는 아직 없다.</li>
+    <li><b>장애물이 지나간 칸</b>: 옛 고체 속도가 다음 계산이 덮어쓸 때까지 남는다.</li>
+    <li><b>레이놀즈 수</b>: 점성을 0으로 두고 번짐이 점성 노릇을 하므로, 이 시뮬레이션에는 정해진 Re가 없다. 실제 실험의 와류 숫자와 직접 비교할 수 없다.</li>
+  </ul>
+
+  <h3>9.5 왜 이게 의미 있나</h3>
+  <p>Unity와 Unreal 같은 상용 엔진의 기본 바람은 장면 전체에 한 방향으로 작용한다(왼쪽 화면). 실제 게임은 장애물을 반영하려고 근사(Ghost of Tsushima)부터 3D 유체 풀이(God of War)까지 따로 만든다. 이 프로젝트는 그 유체 풀이 쪽을 2D로 직접 구현해, 엔진 기본 바람과 나란히 놓고 차이를 숫자로 보였다. 자세한 사례와 원문은 <a href="https://claude.ai/artifact/F71jRMjwkgejkEBMaNbC31" target="_blank" rel="noopener">개념 지도의 "필요성" 구역</a>에 있다.</p>
+
+  <h3>9.6 발표에서 받을 만한 질문</h3>
+  <dl class="qa">
+    <dt>왜 3D가 아니라 2D인가요?</dt>
+    <dd>3D는 같은 실시간 조건에서 격자를 훨씬 거칠게 해야 해서 소용돌이가 뭉개지고, 흐름을 보여 주기도 어렵다. 2D로 비교를 선명하게 보이고, 격자 연산은 축 개수와 무관하게 짜서 확장할 수 있게 했다.</dd>
+    <dt>게임에서 흔한 Jacobi 대신 전처리 CG를 쓴 이유는?</dt>
+    <dd>같은 상태에서 Jacobi 40번은 발산을 0.31 /s 남기고, MIC(0) 전처리 CG는 33번에 0.0007 /s까지 줄인다. numba와 함께 쓰면 한 스텝 3.9 ms라 실시간에도 들어간다.</dd>
+    <dt>낙엽 적분에 RK4나 Velocity Verlet를 쓰지 않은 이유는?</dt>
+    <dd>Velocity Verlet는 가속도가 위치에만 의존한다고 가정해서 속도에 따라 달라지는 항력에 그대로 못 쓴다. semi-implicit Euler가 강의와 게임 물리 자료 모두에서 권장되고, 문제였던 안정성은 부분 스텝으로 해결했다.</dd>
+    <dt>공기를 압축되지 않는다고 봐도 되나요?</dt>
+    <dd>바람 속도(수 m/s)는 소리 속도(약 340 m/s)보다 훨씬 느려서 부피 변화가 무시할 만하다. 게임·그래픽스 유체 시뮬레이션의 표준 가정이다.</dd>
+    <dt>오른쪽 화면이 실제 공기와 정확히 같나요?</dt>
+    <dd>아니다. 점성을 넣지 않았고 번짐이 있어서 정량적으로 같지는 않다. 대신 투영 후 발산, 장애물이 없을 때의 균일 흐름 재현, 종단속도 같은 확인 가능한 기준으로 계산이 맞는지 검증했다.</dd>
+  </dl>
+  <nav class="pager"><a href="#collision">← 8장 부딪힘</a><a href="#glossary">다음: 용어집 →</a></nav>
+</article>
+
+<!-- ================================================================== 부록 -->
+<article class="chapter" data-view="glossary" id="glossary">
+  <header class="ch-head">
+    <span class="ch-num">부록</span>
+    <h2>용어집</h2>
+    <p class="ch-lede">해설서에 나온 용어를 가나다순이 아니라 나온 순서대로 모았다.</p>
+  </header>
+  <div class="table-wrap"><table>
+    <thead><tr><th>용어</th><th>뜻</th><th>장</th></tr></thead>
+    <tbody>
+      <tr><td>프레임, FPS</td><td>게임 루프 한 바퀴, 1초에 도는 바퀴 수</td><td>1</td></tr>
+      <tr><td>dt</td><td>물리를 한 번에 진행하는 시간. 이 프로젝트는 1/60초 고정</td><td>1</td></tr>
+      <tr><td>고정 업데이트</td><td>흐른 시간을 쌓아 두고 dt씩 일정하게 물리를 진행하는 방식</td><td>1</td></tr>
+      <tr><td>수치 적분</td><td>변화율을 dt씩 끊어 더해 가며 미분방정식을 근사로 푸는 것</td><td>2</td></tr>
+      <tr><td>semi-implicit Euler</td><td>속도를 먼저 바꾸고 새 속도로 위치를 옮기는 적분 방법</td><td>2</td></tr>
+      <tr><td>안정 조건 λ·dt &lt; 2</td><td>잦아드는 힘을 Euler로 적분할 때 값이 터지지 않을 조건</td><td>2</td></tr>
+      <tr><td>부분 스텝</td><td>한 스텝을 잘게 나눠 여러 번 적분하는 것</td><td>2</td></tr>
+      <tr><td>midpoint 방법</td><td>반 걸음 앞의 기울기로 한 걸음 가는 2차 방법</td><td>2, 4</td></tr>
+      <tr><td>벡터장</td><td>공간의 모든 위치에 벡터가 하나씩 정해진 것. 바람 지도</td><td>3</td></tr>
+      <tr><td>Ornstein–Uhlenbeck 과정</td><td>0으로 천천히 돌아가려는 성질을 가진 무작위 변화</td><td>3</td></tr>
+      <tr><td>격자, 칸</td><td>공간을 나눈 64 × 64 정사각형들. 한 칸 h = 0.1 m</td><td>4</td></tr>
+      <tr><td>엇갈린 격자 (MAC)</td><td>속도는 칸의 면, 압력은 칸 중심에 두는 배치</td><td>4</td></tr>
+      <tr><td>쌍선형 보간</td><td>격자점 사이 값을 가로·세로로 비율 섞어 구하는 것</td><td>4</td></tr>
+      <tr><td>이류 (advection)</td><td>흐름이 자기 속도로 값(속도, 연기)을 실어 나르는 것</td><td>4</td></tr>
+      <tr><td>semi-Lagrangian</td><td>거꾸로 따라가 출발점 값을 가져오는 이류 방법. 어떤 dt에도 안정</td><td>4</td></tr>
+      <tr><td>수치 소산</td><td>보간 때문에 값이 조금씩 번지고 소용돌이가 약해지는 현상</td><td>4</td></tr>
+      <tr><td>비압축성</td><td>부피가 변하지 않음. 모든 칸의 발산이 0</td><td>5</td></tr>
+      <tr><td>발산</td><td>한 칸에서 빠져나가는 흐름의 양 ÷ 부피</td><td>5</td></tr>
+      <tr><td>투영</td><td>∇²φ = div u를 풀고 u에서 ∇φ를 빼 발산을 없애는 단계</td><td>5</td></tr>
+      <tr><td>φ (압력 값)</td><td>압력 × dt ÷ 공기 밀도. 기울기를 빼는 데 쓴다</td><td>5</td></tr>
+      <tr><td>라플라시안</td><td>기울기의 발산. 격자에서는 (이웃 합 − 개수 × 자기) / h²</td><td>5</td></tr>
+      <tr><td>경계 조건</td><td>가장자리와 장애물에서 정해 주는 속도나 압력(유입, 벽, 출구, 고체 면)</td><td>5</td></tr>
+      <tr><td>반복법, Jacobi</td><td>짐작한 답을 조금씩 고치는 풀이. Jacobi는 이웃 평균을 되풀이</td><td>6</td></tr>
+      <tr><td>켤레 기울기법 (CG)</td><td>겹치지 않는 방향으로 내려가며 푸는 반복법</td><td>6</td></tr>
+      <tr><td>전처리, MIC(0)</td><td>풀기 쉬운 근사 행렬로 문제를 먼저 펴서 반복을 줄이는 것</td><td>6</td></tr>
+      <tr><td>numba</td><td>파이썬 함수를 기계어로 컴파일해 빠르게 하는 라이브러리</td><td>6</td></tr>
+      <tr><td>강체</td><td>모양이 변하지 않는 물체. 이동 + 회전으로 움직인다</td><td>7</td></tr>
+      <tr><td>관성모멘트</td><td>돌리기 어려운 정도. 얇은 막대 mL²/12</td><td>7</td></tr>
+      <tr><td>각속도 ω</td><td>각도가 바뀌는 빠르기 [rad/s]</td><td>7</td></tr>
+      <tr><td>항력</td><td>공기가 물체를 미는 힘. 이차 항력 ½ρCAv²</td><td>7</td></tr>
+      <tr><td>레이놀즈 수</td><td>관성 대 끈적임의 비. 항력의 종류를 정한다</td><td>7</td></tr>
+      <tr><td>내적, 외적</td><td>성분 구하기(a·b), 2D 토크 구하기(r<sub>x</sub>F<sub>y</sub> − r<sub>y</sub>F<sub>x</sub>)</td><td>7</td></tr>
+      <tr><td>토크</td><td>회전을 일으키는 힘의 효과. τ = r × F</td><td>7</td></tr>
+      <tr><td>종단속도</td><td>공기저항과 중력이 같아져 더 빨라지지 않는 낙하 속도</td><td>7</td></tr>
+      <tr><td>AABB</td><td>축에 나란한 상자. 충돌 판정의 기본 도형</td><td>8</td></tr>
+      <tr><td>충격량, 반발계수</td><td>짧은 순간의 힘 × 시간 / 튕겨 나가는 정도(0~1)</td><td>8</td></tr>
+      <tr><td>쿨롱 마찰</td><td>마찰 크기가 누르는 힘 × μ를 넘지 않는 마찰 모델</td><td>8</td></tr>
+    </tbody>
+  </table></div>
+  <nav class="pager"><a href="#compare">← 9장 비교와 검증</a><a href="#start">처음으로 ↺</a></nav>
+</article>
+
+</main>
+</div>
+
+<script>
+(function () {
+  var views = Array.prototype.slice.call(document.querySelectorAll('.chapter'));
+  var ids = views.map(function (v) { return v.getAttribute('data-view'); });
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  function show(scroll) {
+    var id = (location.hash || '').slice(1);
+    if (ids.indexOf(id) < 0) id = ids[0];
+    views.forEach(function (v) { v.hidden = v.getAttribute('data-view') !== id; });
+    links.forEach(function (a) {
+      if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    if (scroll) window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', function () { show(true); });
+  show(false);
+})();
+</script>
