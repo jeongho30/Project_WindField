@@ -21,6 +21,7 @@ class WindModel(Protocol):
     name: str
     gust: Gust
     smoke: np.ndarray
+    vorticity: np.ndarray
 
     def step(self, dt: float) -> None: ...
 

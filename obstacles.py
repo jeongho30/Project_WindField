@@ -96,6 +96,7 @@ class Obstacles:
         self.h = config.WORLD_SIZE / n
         self.static = np.zeros((n, n), dtype=bool)   # 정지 장애물 (프리셋 + 칠한 칸)
         self.mover = Mover(*config.MOVER_START, *config.MOVER_SIZE)
+        self.mover_enabled = True                    # M 키로 끄는 장애물을 숨기거나 보인다
         self._mover_mask = self._cells_in_rect(self.mover.rect)
 
         self.solid = np.zeros((n, n), dtype=bool)          # 모든 고체 칸
@@ -141,10 +142,17 @@ class Obstacles:
         self.static_version = next(_VERSION_COUNTER)
         self._rebuild()
 
+    def set_mover_enabled(self, enabled: bool) -> None:
+        self.mover_enabled = enabled
+        self.mover.target = None
+
     def update(self, dt: float) -> None:
         """물리 스텝마다: 끄는 장애물을 옮기고 고체 마스크와 고체 속도를 맞춘다."""
         self.mover.update(dt)
-        mask = self._cells_in_rect(self.mover.rect)
+        if self.mover_enabled:
+            mask = self._cells_in_rect(self.mover.rect)
+        else:
+            mask = np.zeros_like(self.static)
         if not np.array_equal(mask, self._mover_mask):
             self._mover_mask = mask
             self._rebuild()

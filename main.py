@@ -83,7 +83,7 @@ class MouseTool:
         if point is None:
             return
         mover = obstacles.mover
-        if button == 1 and mover.contains(*point):
+        if button == 1 and obstacles.mover_enabled and mover.contains(*point):
             self.mode = "drag"
             self.grab_offset = (point[0] - mover.x, point[1] - mover.y)
             mover.target = (mover.x, mover.y)
@@ -138,7 +138,16 @@ def main() -> None:
 
     world = World(config.WIND_BASE_SPEED)
     mouse = MouseTool()
-    show_arrows, show_smoke = True, False
+    show_arrows, show_smoke, show_curl = True, False, False
+    # 오른쪽 격자 바람의 비교 실험용 설정. 초기화(R)해도 유지한다.
+    grid_settings = {"confinement": config.VORTICITY_ENABLED, "solver": config.PRESSURE_SOLVER,
+                     "mover": True}
+
+    def apply_grid_settings() -> None:
+        grid = world.scenes[1].wind
+        grid.confinement = grid_settings["confinement"]
+        grid.solver = grid_settings["solver"]
+        world.obstacles.set_mover_enabled(grid_settings["mover"])
     help_time_left = HELP_SECONDS_AT_START
     show_help = True
     message, message_time_left = "", 0.0
@@ -175,6 +184,20 @@ def main() -> None:
                     show_arrows = not show_arrows
                 elif event.key == pygame.K_d:
                     show_smoke = not show_smoke
+                    show_curl = show_curl and not show_smoke   # 배경은 하나만
+                elif event.key == pygame.K_c:
+                    show_curl = not show_curl
+                    show_smoke = show_smoke and not show_curl
+                elif event.key == pygame.K_g:
+                    grid_settings["confinement"] = not grid_settings["confinement"]
+                    apply_grid_settings()
+                elif event.key == pygame.K_j:
+                    grid_settings["solver"] = "jacobi" if grid_settings["solver"] != "jacobi" else "miccg"
+                    apply_grid_settings()
+                elif event.key == pygame.K_m:
+                    grid_settings["mover"] = not grid_settings["mover"]
+                    mouse.release(world.obstacles)
+                    apply_grid_settings()
                 elif event.key == pygame.K_h:
                     show_help = not show_help
                     help_time_left = math.inf
@@ -183,6 +206,7 @@ def main() -> None:
                 elif event.key == pygame.K_r:
                     # 초기화해도 사용자가 정한 바람 세기와 장면은 유지한다.
                     world = World(world.gust.base_speed, world.obstacles.preset_key)
+                    apply_grid_settings()
                     mouse.release(world.obstacles)
                     accumulator = 0.0
                 elif event.key == pygame.K_F12:
@@ -211,7 +235,7 @@ def main() -> None:
             help_time_left = math.inf
         message_time_left = max(0.0, message_time_left - frame_seconds)
         renderer.draw(world.scenes, world.gust, world.gust_history, clock.get_fps(),
-                      show_arrows, show_smoke, show_help,
+                      show_arrows, show_smoke, show_curl, show_help,
                       message if message_time_left > 0.0 else "")
         pygame.display.flip()
 

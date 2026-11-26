@@ -41,6 +41,13 @@ GUST_NOISE_TAU = 1.5              # 무작위 변화가 바뀌는 시간 척도 
 PRESSURE_SOLVER = "miccg"         # 압력 계산 방법: "miccg", "cg", "jacobi" (kernels.py 참고)
 PRESSURE_TOLERANCE = 1e-3         # 투영 뒤 남아도 되는 발산 [1/s]
 PRESSURE_MAX_ITER = 400           # 압력 반복 계산 최대 횟수
+JACOBI_ITERATIONS = 40            # J 키로 Jacobi를 고르면 쓰는 반복 횟수 (게임에서 흔한 설정)
+
+# 소용돌이 보정 (vorticity confinement, Bridson 노트 5.1 / Fedkiw 2001)
+VORTICITY_ENABLED = True          # 처음 켤 때 보정을 켤지 (G 키로 바꿈)
+VORTICITY_EPSILON = 5.0           # 보정 세기 ε. 원문에 권장값이 없어 실험으로 정함
+                                  # (experiments/vorticity.py: 5에서 와류가 떨어져 나가고, 40은 폭주)
+VORTICITY_DISPLAY_MAX = 30.0      # 히트맵에서 가장 진한 색이 되는 |ω| [1/s]
 
 # 연기: 왼쪽 끝에서 가로 띠 모양으로 들어온다
 SMOKE_BAND_SPACING = 0.6          # 띠 간격 [m]

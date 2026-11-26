@@ -8,6 +8,7 @@
 - velocity_at(positions): 위치들의 바람 속도
 - is_blocked(positions): 그 위치에 바람이 없는지 (고체 안인지)
 - smoke: 화면에 그릴 연기 농도 격자
+- vorticity: 화면에 그릴 회전(curl) 격자
 """
 
 import numpy as np
@@ -23,6 +24,8 @@ class UniformWind:
         self.gust = gust
         # 균일한 바람에서는 들어온 연기 띠가 휘지 않고 그대로 가로지른다 (벽도 통과).
         self.smoke = np.tile(smoke_profile(config.GRID_N), (config.GRID_N, 1))
+        # 어디서나 같은 바람은 회전(curl)이 0이다. 소용돌이가 생길 수 없다.
+        self.vorticity = np.zeros((config.GRID_N, config.GRID_N))
 
     def step(self, dt: float) -> None:
         # 이 모델은 따로 가진 상태가 없다. 돌풍 신호는 main 루프에서 진행시킨다.

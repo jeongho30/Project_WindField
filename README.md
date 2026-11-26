@@ -32,7 +32,10 @@ python -m venv .venv
 | Space | 낙엽 뿌리기 (누르고 있으면 계속) |
 | 마우스 왼쪽 | 파란 장애물 잡고 끌기 / 빈 곳에서 끌면 벽 칠하기 |
 | 마우스 오른쪽 | 벽 지우기 |
-| V / D | 바람 화살표 / 연기 켜고 끄기 |
+| M | 파란 장애물 숨기기 / 보이기 |
+| V / D / C | 바람 화살표 / 연기 / 소용돌이(회전) 히트맵 켜고 끄기 |
+| G | 소용돌이 보정 켜고 끄기 (오른쪽 화면) |
+| J | 압력 풀이 바꾸기: MICCG ↔ Jacobi 40회 (비교용) |
 | R | 초기화 |
 | H | 도움말 |
 | F12 | 스크린샷 저장 (`screenshots/`) |
@@ -46,3 +49,13 @@ python -m venv .venv
 ```
 
 결과: `dist/WindField.exe`
+
+## 검증 실험
+
+화면 없이 돌리는 스크립트. 결과는 `experiments/results/`에 저장된다.
+
+```bash
+.venv\Scripts\python experiments\verify.py
+.venv\Scripts\python experiments\integrators.py
+.venv\Scripts\python experiments\vorticity.py
+```

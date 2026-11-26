@@ -54,6 +54,18 @@ def trace_back(u, v, x, y, dt, inv_h):
     return x - dt * vx, y - dt * vy
 
 
+@njit(cache=True)
+def velocity_points(u, v, positions, h):
+    """여러 위치 (N, 2)의 바람 속도 (N, 2). 먼지·낙엽·화살표가 매 프레임 부른다."""
+    inv_h = 1.0 / h
+    out = np.empty_like(positions)
+    for n in range(positions.shape[0]):
+        vx, vy = velocity(u, v, positions[n, 0], positions[n, 1], inv_h)
+        out[n, 0] = vx
+        out[n, 1] = vy
+    return out
+
+
 # ---------------------------------------------------------------- 이류 (semi-Lagrangian)
 @njit(cache=True)
 def advect_velocity(u, v, dt, h):
@@ -266,6 +278,7 @@ def warmup() -> None:
     q = np.zeros((n, n))
     advect_velocity(u, v, 0.01, 0.1)
     advect_scalar(q, u, v, 0.01, 0.1)
+    velocity_points(u, v, np.zeros((2, 2)), 0.1)
     diag = np.full((n, n), 4.0)
     plus = -np.ones((n, n))
     for method in (JACOBI, CG, MICCG):

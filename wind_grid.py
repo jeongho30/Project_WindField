@@ -6,10 +6,11 @@
 1. 이류: 공기가 자기 속도로 실려 간다. 각 면에서 속도를 거슬러 따라가
    한 스텝 전 출발점의 값을 보간해 온다 (semi-Lagrangian).
    거슬러 갈 때는 midpoint 방법을 쓴다 (강의 04).
-2. 경계 조건: 왼쪽 유입 속도, 위·아래 벽, 고체 표면의 속도를 정해 준다.
-3. 투영: 공기는 압축되지 않으므로 발산이 0이어야 한다 (수학 04).
+2. 소용돌이 보정: 1번의 보간이 뭉갠 소용돌이를 되살리는 힘을 더한다 (수학 04 회전).
+3. 경계 조건: 왼쪽 유입 속도, 위·아래 벽, 고체 표면의 속도를 정해 준다.
+4. 투영: 공기는 압축되지 않으므로 발산이 0이어야 한다 (수학 04).
    "라플라시안(phi) = 발산"을 풀고, 속도에서 phi의 기울기를 빼서 발산을 없앤다.
-4. 연기 이류: 연기 농도도 1번과 같은 방법으로 실어 나른다.
+5. 연기 이류: 연기 농도도 1번과 같은 방법으로 실어 나른다.
 
 점성(확산) 단계는 넣지 않는다. 공기는 점성이 매우 작고,
 1번의 보간 과정에서 생기는 수치 확산이 이미 흐름을 그만큼 퍼뜨린다.
@@ -52,6 +53,9 @@ class GridWind:
         self.faces[0][:] = gust.speed     # 처음에는 유입 속도로 고르게 채운다
         self.phi = np.zeros(self.shape)   # 압력 x dt / 공기 밀도. 다음 스텝의 출발값으로 재사용
         self.smoke = np.zeros(self.shape)
+        self.vorticity = np.zeros(self.shape)  # 칸 중심의 회전 ω [1/s] (히트맵 표시용)
+        self.confinement = config.VORTICITY_ENABLED
+        self.epsilon = config.VORTICITY_EPSILON
 
         self._face_offsets = [ops.face_offset(self.dim, k) for k in range(self.dim)]
         self._smoke_inflow = smoke_profile(n)
@@ -68,15 +72,21 @@ class GridWind:
         start = time.perf_counter()
         self._update_masks()
         self.faces = list(kernels.advect_velocity(self.faces[0], self.faces[1], dt, self.h))
+        if self.confinement and self.epsilon > 0.0:
+            self._confine_vorticity(dt)
         self._apply_boundaries()
         self._project()
         self._advect_smoke(dt)
+        self.vorticity = self._cell_vorticity()
         self.step_ms = (time.perf_counter() - start) * 1000.0
 
     def velocity_at(self, positions: np.ndarray) -> np.ndarray:
-        """positions: (N, 2) 위치 [m] -> (N, 2) 바람 속도 [m/s]"""
-        return np.stack([ops.interpolate(face, offset, positions, self.h)
-                         for face, offset in zip(self.faces, self._face_offsets)], axis=1)
+        """positions: (N, 2) 위치 [m] -> (N, 2) 바람 속도 [m/s].
+
+        grid_ops.interpolate(축 개수 무관 numpy 판)와 같은 계산을 numba로 빠르게 한다.
+        """
+        points = np.ascontiguousarray(positions, dtype=float)
+        return kernels.velocity_points(self.faces[0], self.faces[1], points, self.h)
 
     def is_blocked(self, positions: np.ndarray) -> np.ndarray:
         return self.obstacles.solid_at(positions)
@@ -97,6 +107,7 @@ class GridWind:
             solid = solid | trapped
             self._classify_faces(solid)
         fluid = ~solid
+        self._fluid_f = fluid.astype(float)
 
         # 압력 방정식 계수 (kernels.py 설명 참고)
         open_u, open_v = self._open
@@ -136,6 +147,43 @@ class GridWind:
             self._solid_low.append(np.pad(solid, pad_low))
             self._solid_high.append(np.pad(solid, pad_high))
 
+    # ------------------------------------------------------------ 소용돌이
+    def _cell_vorticity(self) -> np.ndarray:
+        """칸 중심의 회전 ω = ∂v/∂x − ∂u/∂y [1/s]. 양수면 반시계, 음수면 시계 방향으로 돈다.
+
+        면 속도를 칸 중심으로 평균한 뒤 중앙 차분으로 미분한다 (Bridson 노트 식 5.6).
+        고체 칸과 막힌 공기 칸은 0으로 둔다.
+        """
+        u, v = self.faces
+        u_center = 0.5 * (u[:-1, :] + u[1:, :])
+        v_center = 0.5 * (v[:, :-1] + v[:, 1:])
+        omega = np.gradient(v_center, self.h, axis=0) - np.gradient(u_center, self.h, axis=1)
+        return omega * self._fluid_f
+
+    def _confine_vorticity(self, dt: float) -> None:
+        """소용돌이 보정: 소용돌이를 유지하는 방향의 힘을 더한다.
+
+        이류의 보간은 이웃 값의 평균이라 소용돌이를 조금씩 뭉갠다(수치 소산).
+        소용돌이가 센 곳(|ω|가 큰 곳)을 가리키는 단위벡터 N을 구하고,
+        N × ω 방향으로 밀면 회전이 커지는 쪽으로 힘이 작용한다.
+            N = ∇|ω| / (‖∇|ω|‖ + 1e-20),   f = ε · h · (N × ω)
+        2D에서 ω는 화면에 수직인 축이라 N × ω = (N_y·ω, −N_x·ω)다.
+        h를 곱해서 격자를 촘촘히 할수록 이 힘이 0으로 간다.
+        """
+        omega = self._cell_vorticity()
+        magnitude = np.abs(omega)
+        grad_x = np.gradient(magnitude, self.h, axis=0)
+        grad_y = np.gradient(magnitude, self.h, axis=1)
+        length = np.sqrt(grad_x ** 2 + grad_y ** 2) + 1e-20
+        scale = self.epsilon * self.h
+        force_x = scale * (grad_y / length) * omega * self._fluid_f
+        force_y = -scale * (grad_x / length) * omega * self._fluid_f
+
+        # 칸 중심의 힘을 양옆 면으로 평균해 속도에 더한다 (가장자리 면은 경계 조건이 정함).
+        u, v = self.faces
+        u[1:-1, :] += dt * 0.5 * (force_x[:-1, :] + force_x[1:, :])
+        v[:, 1:-1] += dt * 0.5 * (force_y[:, :-1] + force_y[:, 1:])
+
     # ------------------------------------------------------------ 경계 조건
     def _apply_boundaries(self) -> None:
         dim = self.dim
@@ -168,9 +216,11 @@ class GridWind:
         h2 = self.h ** 2
         rhs = -h2 * divergence * self._active
         start = self.phi * self._active   # 이전 스텝의 답에서 출발 (흐름이 천천히 바뀌므로 빠름)
+        # Jacobi는 게임에서 흔한 대로 정해진 횟수만 반복한다 (비교 실험용, J 키).
+        max_iter = config.JACOBI_ITERATIONS if self.solver == "jacobi" else config.PRESSURE_MAX_ITER
         self.phi, self.iterations = kernels.solve_pressure(
             self._diag, self._plus_i, self._plus_j, rhs, start,
-            config.PRESSURE_TOLERANCE * h2, config.PRESSURE_MAX_ITER,
+            config.PRESSURE_TOLERANCE * h2, max_iter,
             kernels.SOLVER_CODES[self.solver])
 
         for k in range(self.dim):
